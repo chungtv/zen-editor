@@ -27,6 +27,8 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "{#Source}\ZenEditor.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Source}\katex\*"; DestDir: "{app}\katex"; Flags: ignoreversion recursesubdirs
 
 [Icons]

@@ -35,3 +35,8 @@ bash packaging/macos/make-dmg.sh
 
 Lần build đầu tự tải wxWidgets, md4c, KaTeX và Catch2 (có kiểm checksum).
 Thiết kế và hạn chế: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Giấy phép
+Mã nguồn theo [giấy phép MIT](LICENSE), © 2026 ZENTECH. Tên ZenEditor, logo và thương hiệu
+ZENTECH không nằm trong giấy phép này. Thư viện đi kèm: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+

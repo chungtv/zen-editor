@@ -29,6 +29,7 @@ jobs:
           $exe = Get-ChildItem build -Recurse -Filter ZenEditor.exe | Select-Object -First 1
           New-Item -ItemType Directory dist/portable | Out-Null
           Copy-Item $exe.FullName dist/portable
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.txt dist/portable
           Copy-Item (Join-Path $exe.DirectoryName katex) dist/portable -Recurse
           Compress-Archive dist/portable/* "dist/ZenEditor-$version-windows-x64-portable.zip"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" "/DSource=$((Resolve-Path dist/portable).Path)" "/O$((Resolve-Path dist).Path)" packaging\windows\zeneditor.iss
