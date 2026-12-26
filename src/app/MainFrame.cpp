@@ -174,6 +174,9 @@ EditorView* MainFrame::addEditor()
     editor->setBackupId(id.ToStdString());
     applyViewOptions(editor);
     editor->SetZoom(m_zoom);
+    editor->onLanguageGuessed = [this, editor] {
+        if (editor == current()) refresh();
+    };
     // Ctrl + wheel or a pinch in one tab applies to all of them.
     editor->Bind(wxEVT_STC_ZOOM, [this, editor](wxStyledTextEvent& e) {
         if (editor->GetZoom() != m_zoom) setZoom(editor->GetZoom());
@@ -482,7 +485,7 @@ bool MainFrame::restoreTab(const SessionTab& t)
     } else if (!path.empty()) {
         editor->setNewPath(path);
     }
-    if (const Language* language = findLanguage(t.language)) editor->setLanguage(*language);
+    if (const Language* language = findLanguage(t.language)) editor->chooseLanguage(*language);
     if (hasBackup) {
         editor->setBackupId(t.backup);
         editor->restoreUnsaved(unsaved, t.stamp, t.formatChanged, t.format, t.eol);
@@ -791,7 +794,7 @@ void MainFrame::bindCommands()
 
     for (std::size_t i = 0; i < languages().size(); ++i)
         edit(ID_Language + static_cast<int>(i), [this, i](EditorView* e) {
-            e->setLanguage(languages()[i]);
+            e->chooseLanguage(languages()[i]);
             refresh();
         });
     for (int i = 0; i < kFormatCount; ++i) {

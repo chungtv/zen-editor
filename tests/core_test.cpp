@@ -276,3 +276,41 @@ TEST_CASE("latex: broken or hostile input ends")
     for (int i = 0; i < 5000; ++i) deep += R"(\textbf{)";
     CHECK_NOTHROW(renderLatex(deep));
 }
+
+TEST_CASE("the language of pasted text is guessed from its content")
+{
+    const std::pair<const char*, const char*> samples[] = {
+        {"latex", "\\documentclass{article}\n\\begin{document}\nA\n\\end{document}\n"},
+        {"latex", "\\section{Mo dau}\nVoi $x$ ta co $\\frac{1}{x}$.\n"},
+        {"sql", "SELECT ma_kh, ten_kh\nFROM dmkh\nWHERE status = '1'\n"},
+        {"sql", "create procedure dbo.sp_test as\nbegin\n  select 1\nend\n"},
+        {"json", "{\n  \"name\": \"a\",\n  \"n\": 1\n}\n"},
+        {"python", "import os\n\ndef main():\n    print(os.name)\n"},
+        {"javascript", "const a = require('a');\nconsole.log(a);\n"},
+        {"typescript", "export interface User {\n  id: number;\n}\nconst u: User = { id: 1 };\n"},
+        {"csharp", "using System;\nnamespace A\n{\n    public class B { }\n}\n"},
+        {"java", "import java.util.*;\npublic class A {\n  public static void main(String[] a) {}\n}\n"},
+        {"cpp", "#include <vector>\nint main() { std::vector<int> v; }\n"},
+        {"go", "package main\n\nfunc main() {\n  x := 1\n}\n"},
+        {"rust", "fn main() {\n    let mut x = 1;\n    println!(\"{}\", x);\n}\n"},
+        {"php", "<?php\necho 'a';\n"},
+        {"shell", "#!/bin/bash\necho hi\n"},
+        {"html", "<div class=\"a\">\n  <p>x</p>\n</div>\n"},
+        {"xml", "<?xml version=\"1.0\"?>\n<a/>\n"},
+        {"css", ".a {\n  color: red;\n  margin: 0;\n}\n"},
+        {"yaml", "name: build\non:\n  push:\n    branches: main\n"},
+        {"markdown", "# Tieu de\n\nXem [day](https://a.vn) va **dam**.\n"},
+        {"dockerfile", "FROM alpine:3\nRUN apk add git\n"},
+        {"powershell", "$files = Get-ChildItem -Path .\nWrite-Host $files\n"},
+        {"batch", "@echo off\nset A=1\n"},
+        {"ini", "[server]\nhost = 10.0.0.1\nport = 80\n"},
+        {"diff", "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n"},
+        {"text", "Xin chao anh, em gui bao cao thang 12.\nAnh xem giup em nhe.\n"},
+        {"text", "Please select the file from the list and update it.\n"},
+    };
+    for (const auto& [id, content] : samples) {
+        INFO(content);
+        CHECK(std::string(guessLanguage(content).id) == id);
+    }
+    CHECK(std::string(guessLanguage(std::string(100000, 'a')).id) == "text");
+}

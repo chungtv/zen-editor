@@ -345,3 +345,21 @@ TEST_CASE("tab settings follow the file, else the user's choice")
     CHECK(f.editor->GetUseTabs()); // the file uses tabs
     editorPrefs() = EditorPrefs{};
 }
+
+TEST_CASE("pasting into a new tab picks the language, unless one was chosen")
+{
+    Fixture f;
+    EditorView& e = *f.editor;
+    auto paste = [&e](const char* text) {
+        e.SelectAll();
+        e.ReplaceSelection(wxString::FromUTF8(text));
+        wxTheApp->ProcessPendingEvents();
+    };
+    paste("SELECT 1\nFROM dmkh\nWHERE a = 1\n");
+    CHECK(std::string(e.language().id) == "sql");
+    paste("\\section{A}\n\\begin{itemize}\n\\item b\n\\end{itemize}\n");
+    CHECK(std::string(e.language().id) == "latex");
+    e.chooseLanguage(plainText());
+    paste("SELECT 1\nFROM dmkh\nWHERE a = 1\n");
+    CHECK(std::string(e.language().id) == "text");
+}

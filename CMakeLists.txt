@@ -26,6 +26,7 @@ add_library(zencore STATIC
   src/document/Encoding.cpp
   src/document/FileIO.cpp
   src/editor/LanguageRegistry.cpp
+  src/editor/LanguageGuess.cpp
   src/workspace/Session.cpp
   src/search/FolderSearch.cpp
   src/preview/MarkdownRender.cpp

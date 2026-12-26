@@ -226,6 +226,11 @@ void EditorView::restoreUnsaved(std::string_view utf8, const FileStamp& basedOn,
 void EditorView::onModified(wxStyledTextEvent& event)
 {
     if (event.GetModificationType() & (wxSTC_MOD_INSERTTEXT | wxSTC_MOD_DELETETEXT)) ++m_revision;
+    // Text pasted or dropped as the whole content of a new tab. The lexer must
+    // not be changed while Scintilla is still reporting the change.
+    if ((event.GetModificationType() & wxSTC_MOD_INSERTTEXT) && m_path.empty() && !m_languageChosen &&
+        event.GetLength() >= 12 && event.GetLength() == GetLength())
+        CallAfter(&EditorView::guessFromContent);
     event.Skip();
 }
 
@@ -293,6 +298,21 @@ void EditorView::setEol(Eol eol)
     if (GetReadOnly()) return;
     SetEOLMode(static_cast<int>(eol));
     ConvertEOLs(static_cast<int>(eol));
+}
+
+void EditorView::guessFromContent()
+{
+    if (!m_path.empty() || m_languageChosen || m_large) return;
+    const Language& guess = guessLanguage(textView());
+    if (&guess == m_language) return;
+    setLanguage(guess);
+    if (onLanguageGuessed) onLanguageGuessed();
+}
+
+void EditorView::chooseLanguage(const Language& language)
+{
+    m_languageChosen = true;
+    setLanguage(language);
 }
 
 void EditorView::setLanguage(const Language& language)

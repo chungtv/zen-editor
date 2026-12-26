@@ -1,6 +1,8 @@
 // One open document: a Scintilla control plus how it is stored on disk.
 #pragma once
 
+#include <functional>
+
 #include <wx/stc/stc.h>
 
 #include "document/Encoding.h"
@@ -54,6 +56,9 @@ public:
 
     const Language& language() const { return *m_language; }
     void setLanguage(const Language& language);
+    // The user's pick from the menu: pasting no longer guesses over it.
+    void chooseLanguage(const Language& language);
+    std::function<void()> onLanguageGuessed;
     void refreshTheme();
     void setWrap(bool wrap);
     void applyPrefs(); // font and tab settings changed
@@ -62,6 +67,7 @@ private:
     void setText(std::string_view utf8, bool large);
     void detectIndentation(std::string_view text);
     void updateLineMargin();
+    void guessFromContent();
     void onModified(wxStyledTextEvent& event);
     void onUpdateUI(wxStyledTextEvent& event);
     void onCharAdded(wxStyledTextEvent& event);
@@ -76,6 +82,7 @@ private:
     bool m_large = false;
     bool m_binary = false;
     bool m_formatChanged = false;
+    bool m_languageChosen = false;
     int m_marginDigits = 0;
     std::string m_backupId;
     unsigned m_revision = 0;

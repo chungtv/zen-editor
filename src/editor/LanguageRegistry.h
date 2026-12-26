@@ -34,4 +34,7 @@ const Language* findLanguage(std::string_view id);
 // Picks by file name, then extension, then the first line of the content.
 const Language& detectLanguage(std::string_view fileName, std::string_view firstLine);
 
+// For text without a file name. Plain text when there is no clear sign.
+const Language& guessLanguage(std::string_view content);
+
 } // namespace zen
