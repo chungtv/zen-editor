@@ -1,0 +1,59 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '*.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022 # ships with Inno Setup
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config MinSizeRel --parallel
+      - name: Test
+        run: ctest --test-dir build -C MinSizeRel --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(ZenEditor VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $exe = Get-ChildItem build -Recurse -Filter ZenEditor.exe | Select-Object -First 1
+          New-Item -ItemType Directory dist/portable | Out-Null
+          Copy-Item $exe.FullName dist/portable
+          Copy-Item (Join-Path $exe.DirectoryName katex) dist/portable -Recurse
+          Compress-Archive dist/portable/* "dist/ZenEditor-$version-windows-x64-portable.zip"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" "/DSource=$((Resolve-Path dist/portable).Path)" "/O$((Resolve-Path dist).Path)" packaging\windows\zeneditor.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist -File | Format-Table Name, Length
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ZenEditor-windows-x64
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    # macOS minutes cost ten times as much on private repositories.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install ninja
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - run: bash packaging/macos/make-dmg.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ZenEditor-macos-arm64
+          path: build/*.dmg
+          if-no-files-found: error
