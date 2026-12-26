@@ -34,4 +34,4 @@ bash packaging/macos/make-dmg.sh
 ```
 
 Lần build đầu tự tải wxWidgets, md4c, KaTeX và Catch2 (có kiểm checksum).
-Kế hoạch và tiến độ: [docs/PLAN.md](docs/PLAN.md).
+Thiết kế và hạn chế: [docs/DESIGN.md](docs/DESIGN.md).
