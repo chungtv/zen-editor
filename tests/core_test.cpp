@@ -1,0 +1,223 @@
+#include <filesystem>
+#include <fstream>
+
+#include <catch_amalgamated.hpp>
+
+#include "document/Encoding.h"
+#include "document/FileIO.h"
+#include "editor/LanguageRegistry.h"
+#include "preview/MarkdownRender.h"
+#include "search/FolderSearch.h"
+#include "workspace/Session.h"
+
+using namespace zen;
+using namespace std::string_literals;
+namespace fs = std::filesystem;
+
+namespace {
+
+// Detect, decode and encode again: the bytes must not change.
+void roundTrip(const std::string& bytes, Encoding expected, bool bom)
+{
+    const Detection d = detect(bytes);
+    CHECK(d.format.encoding == expected);
+    CHECK(d.format.bom == bom);
+    const auto again = encode(decode(bytes, d.format.encoding), d.format);
+    REQUIRE(again);
+    CHECK(*again == bytes);
+}
+
+struct TempDir {
+    fs::path path = fs::temp_directory_path() / ("zeneditor-test-" + std::to_string(std::rand()));
+    TempDir() { fs::create_directories(path); }
+    ~TempDir() { std::error_code ec; fs::remove_all(path, ec); }
+};
+
+} // namespace
+
+TEST_CASE("encodings survive a round trip")
+{
+    roundTrip("plain\r\ntext\n", Encoding::Utf8, false);
+    roundTrip("Ti\xE1\xBA\xBFng Vi\xE1\xBB\x87t", Encoding::Utf8, false);
+    roundTrip("\xEF\xBB\xBFxin chao", Encoding::Utf8, true);
+    roundTrip("\xFF\xFE" "a\0\n\0\x3D\xD8\x00\xDE"s, Encoding::Utf16Le, true);
+    roundTrip("\xFE\xFF\0a\0b"s, Encoding::Utf16Be, true);
+    roundTrip("a\0b\0c\0\n\0"s, Encoding::Utf16Le, false);
+    roundTrip("caf\xE9 \x93q\x94 \x81", Encoding::Cp1252, false);
+}
+
+TEST_CASE("every single byte survives the legacy code pages")
+{
+    std::string all;
+    for (int i = 1; i < 256; ++i) all += static_cast<char>(i);
+    for (Encoding e : {Encoding::Cp1252, Encoding::Cp1258}) {
+        const auto again = encode(decode(all, e), {e, false});
+        REQUIRE(again);
+        CHECK(*again == all);
+    }
+}
+
+TEST_CASE("Vietnamese typed as precomposed letters saves as Windows-1258")
+{
+    const std::string text = "Ti\xE1\xBA\xBFng Vi\xE1\xBB\x87t"; // Tiếng Việt
+    const auto bytes = encode(text, {Encoding::Cp1258, false});
+    REQUIRE(bytes);
+    CHECK(*bytes == "Ti\xEA\xECng Vi\xEA\xF2t");
+}
+
+TEST_CASE("unrepresentable characters are reported with their line")
+{
+    std::size_t line = 0;
+    CHECK_FALSE(encode("ok\n\xE4\xB8\xAD", {Encoding::Cp1252, false}, &line));
+    CHECK(line == 2);
+}
+
+TEST_CASE("binary files and line endings")
+{
+    CHECK(detect("MZ\0\x01\x02\0\0\x05"s).binary);
+    CHECK_FALSE(detect("").binary);
+    CHECK(detectEol("a\r\nb\r\n", Eol::Lf) == Eol::CrLf);
+    CHECK(detectEol("a\nb\n", Eol::CrLf) == Eol::Lf);
+    CHECK(detectEol("a\rb", Eol::Lf) == Eol::Cr);
+    CHECK(detectEol("abc", Eol::CrLf) == Eol::CrLf);
+}
+
+TEST_CASE("saving keeps permissions and follows symlinks")
+{
+    TempDir dir;
+    const fs::path file = dir.path / "script.sh";
+    REQUIRE(writeFile(file, "one").empty());
+    fs::permissions(file, fs::perms::owner_all | fs::perms::group_exec);
+    const auto before = fs::status(file).permissions();
+
+    REQUIRE(writeFile(file, "two").empty());
+    std::string bytes;
+    REQUIRE(readFile(file, bytes).empty());
+    CHECK(bytes == "two");
+    CHECK(fs::status(file).permissions() == before);
+
+#ifndef _WIN32
+    const fs::path link = dir.path / "link.sh";
+    fs::create_symlink(file, link);
+    REQUIRE(writeFile(link, "three").empty());
+    CHECK(fs::is_symlink(link));
+    REQUIRE(readFile(file, bytes).empty());
+    CHECK(bytes == "three");
+
+    fs::permissions(file, fs::perms::owner_read);
+    CHECK_FALSE(writeFile(file, "four").empty());
+    fs::permissions(file, fs::perms::owner_all);
+#endif
+    CHECK(std::distance(fs::directory_iterator(dir.path), {}) <= 2); // no temp files left
+}
+
+TEST_CASE("language detection")
+{
+    auto id = [](const char* name, const char* first = "") {
+        return std::string(detectLanguage(name, first).id);
+    };
+    CHECK(id("Main.CS") == "csharp");
+    CHECK(id("a.min.js") == "javascript");
+    CHECK(id("README.md") == "markdown");
+    CHECK(id("paper.tex") == "latex");
+    CHECK(id("Dockerfile") == "dockerfile");
+    CHECK(id("Dockerfile.prod") == "dockerfile");
+    CHECK(id(".env.local") == "ini");
+    CHECK(id("Makefile") == "makefile");
+    CHECK(id("run", "#!/usr/bin/env python3") == "python");
+    CHECK(id("run", "#!/bin/bash -e") == "shell");
+    CHECK(id("run", "#!/usr/bin/env -S node --trace") == "javascript");
+    CHECK(id("data", "<?xml version=\"1.0\"?>") == "xml");
+    CHECK(id("unknown.zzz") == "text");
+}
+
+TEST_CASE("session survives serialisation")
+{
+    Session s;
+    SessionTab t;
+    t.path = "/tmp/odd\nname\\n.sql";
+    t.backup = "1.bak";
+    t.format = {Encoding::Utf16Le, true};
+    t.eol = Eol::CrLf;
+    t.language = "sql";
+    t.caret = 7;
+    t.stamp = {-5, 9, true};
+    s.tabs = {t, SessionTab{}};
+    s.panes = {{5, 0, 0, 0, 100000, 0, 1, {1, 0}, {1}}};
+    s.selected = 1;
+    s.folder = "/tmp/project";
+    s.preview = true;
+
+    const auto back = parseSession(serialize(s));
+    REQUIRE(back);
+    CHECK(serialize(*back) == serialize(s));
+    CHECK(back->tabs[0].path == t.path);
+    CHECK_FALSE(parseSession("garbage"));
+}
+
+TEST_CASE("panes are renumbered when a tab cannot be restored")
+{
+    std::vector<SessionPane> panes = {{0, 0, 0, 0, 0, 0, 2, {0, 1, 2}, {1, 2}}};
+    remapPanes(panes, {0, -1, 1});
+    CHECK(panes[0].pages == std::vector<int>{0, 1});
+    CHECK(panes[0].pinned == std::vector<int>{1});
+    CHECK(panes[0].active == 1);
+}
+
+TEST_CASE("search matching")
+{
+    auto match = [](const char* needle, const char* line, bool matchCase, bool word, bool regex) {
+        return Matcher({needle, matchCase, word, regex}).matches(line);
+    };
+    CHECK(match("select", "SELECT 1", false, false, false));
+    CHECK_FALSE(match("select", "SELECT 1", true, false, false));
+    CHECK(match("\xC4\x91\xC6\xB0\xE1\xBB\x9Dng", "\xC4\x90\xC6\xAF\xE1\xBB\x9CNG PH\xE1\xBB\x90", false, false, false)); // đường / ĐƯỜNG
+    CHECK_FALSE(match("cat", "concat(x)", false, true, false));
+    CHECK(match("cat", "concat cat", false, true, false));
+    CHECK(match("ma_[a-z]+", "where ma_kh = 1", false, false, true));
+    CHECK_FALSE(Matcher({"(", false, false, true}).valid());
+    CHECK_FALSE(Matcher({"", false, false, false}).valid());
+}
+
+TEST_CASE("search walks a folder and skips what it should")
+{
+    TempDir dir;
+    fs::create_directories(dir.path / "src");
+    fs::create_directories(dir.path / "node_modules");
+    fs::create_directories(dir.path / ".git");
+    REQUIRE(writeFile(dir.path / "src" / "a.txt", "one\r\nneedle here\r\n").empty());
+    REQUIRE(writeFile(dir.path / "node_modules" / "b.txt", "needle\n").empty());
+    REQUIRE(writeFile(dir.path / ".git" / "c.txt", "needle\n").empty());
+    REQUIRE(writeFile(dir.path / "bin.dat", "needle\0\0\0"s).empty());
+    REQUIRE(writeFile(dir.path / "utf16.txt", "\xFF\xFE" "n\0e\0e\0d\0l\0e\0"s).empty());
+
+    std::atomic<bool> cancel{false};
+    const SearchResult r = searchFolder(dir.path, {"needle"}, cancel);
+    REQUIRE(r.matches.size() == 2);
+    CHECK(r.filesSearched == 2);
+    for (const auto& m : r.matches)
+        CHECK(m.line == (m.path.filename() == "a.txt" ? 2 : 1));
+    CHECK(searchFolder(dir.path, {"needle"}, cancel, 1).truncated);
+}
+
+TEST_CASE("markdown keeps raw HTML inert and marks up math")
+{
+    const std::string html = renderMarkdown("# T\n\n<script>x()</script>\n\n$a^2$ and $$b$$\n\n| a |\n|---|\n| 1 |\n");
+    CHECK(html.find("<h1>T</h1>") != std::string::npos);
+    CHECK(html.find("<script>") == std::string::npos);
+    CHECK(html.find("<x-equation>a^2</x-equation>") != std::string::npos);
+    CHECK(html.find("<x-equation type=\"display\">") != std::string::npos);
+    CHECK(html.find("<table>") != std::string::npos);
+}
+
+TEST_CASE("markdown images are embedded only from local files")
+{
+    std::vector<std::string> asked;
+    const std::string html = renderMarkdown(
+        "![a](pic%20one.png) ![b](https://example.com/x.png)",
+        [&](const std::string& path) { asked.push_back(path); return std::string("data:image/png;base64,AA=="); });
+    CHECK(asked == std::vector<std::string>{"pic one.png"});
+    CHECK(html.find("data:image/png") != std::string::npos);
+    CHECK(base64("Man") == "TWFu");
+    CHECK(base64("Ma") == "TWE=");
+}

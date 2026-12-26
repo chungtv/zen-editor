@@ -1,0 +1,5 @@
+#!/bin/sh
+# Opens files and folders in ZenEditor:  zeneditor [path ...]
+# Install:  ln -s /Applications/ZenEditor.app/Contents/Resources/bin/zeneditor /usr/local/bin/zeneditor
+[ $# -eq 0 ] && exec open -a ZenEditor
+exec open -a ZenEditor -- "$@"
