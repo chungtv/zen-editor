@@ -16,7 +16,7 @@ class MarkdownPreview : public wxPanel {
 public:
     MarkdownPreview(wxWindow* parent, bool dark);
 
-    void show(std::string_view markdown, const std::filesystem::path& folder);
+    void show(std::string_view text, const std::filesystem::path& folder, bool latex);
     void showNotice(const wxString& message);
     void scrollTo(double fraction); // 0 = top, 1 = bottom
     wxWebView* view() const { return m_view; }

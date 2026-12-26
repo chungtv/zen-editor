@@ -6,6 +6,7 @@
 #include "document/Encoding.h"
 #include "document/FileIO.h"
 #include "editor/LanguageRegistry.h"
+#include "preview/LatexRender.h"
 #include "preview/MarkdownRender.h"
 #include "search/FolderSearch.h"
 #include "workspace/Session.h"
@@ -220,4 +221,58 @@ TEST_CASE("markdown images are embedded only from local files")
     CHECK(html.find("data:image/png") != std::string::npos);
     CHECK(base64("Man") == "TWFu");
     CHECK(base64("Ma") == "TWE=");
+}
+
+TEST_CASE("latex: structure, text and math")
+{
+    const std::string html = renderLatex(R"tex(\documentclass{article}
+\usepackage[utf8]{vietnam}
+\newcommand{\R}{\mathbb{R}}
+\title{Bao cao}
+\begin{document}
+\maketitle
+\section{Mo dau} % ghi chu
+\textbf{Dam} 50\% va $x \in \R$.
+
+\subsection*{Phu}
+\begin{itemize}\item mot \begin{enumerate}\item hai\end{enumerate}\item ba\end{itemize}
+\begin{align}a &= b \\ c &= d \label{eq}\end{align}
+\begin{tabular}{|l|r|}\hline A & B \\ \multicolumn{2}{c}{C} \\ \hline\end{tabular}
+\end{document}
+)tex");
+    auto has = [&](const char* part) { return html.find(part) != std::string::npos; };
+    CHECK(has("<h1>Bao cao</h1>"));
+    CHECK(has("<h2>1&emsp;Mo dau</h2>"));
+    CHECK(has("<h3>Phu</h3>"));
+    CHECK(has("<b>Dam</b> 50% va"));
+    CHECK(has(R"(<x-equation>\def\R{\mathbb{R}}x \in \R</x-equation>)"));
+    CHECK(has(R"(\begin{aligned}a &amp;= b)"));
+    CHECK_FALSE(has(R"(\label)"));
+    CHECK(has("<ul><li> mot <ol><li> hai"));
+    CHECK(has("<td>A</td><td>B</td>"));
+    CHECK(has(R"(<td colspan="2">C</td>)"));
+    CHECK_FALSE(has("usepackage"));
+    CHECK_FALSE(has("ghi chu"));
+    CHECK_FALSE(has("vietnam"));
+}
+
+TEST_CASE("latex: the source cannot inject HTML or unsafe links")
+{
+    const std::string html = renderLatex(R"tex(<script>x()</script> \href{javascript:alert(1)}{a} \url{https://a.com/?q="><b>}
+\begin{verbatim}
+<img src=x> % giu nguyen
+\end{verbatim}
+$</x-equation><script>$)tex");
+    CHECK(html.find("<script") == std::string::npos);
+    CHECK(html.find("javascript:") == std::string::npos);
+    CHECK(html.find("\"><b>") == std::string::npos);
+    CHECK(html.find("&lt;img src=x&gt; % giu nguyen") != std::string::npos);
+}
+
+TEST_CASE("latex: broken or hostile input ends")
+{
+    CHECK_NOTHROW(renderLatex(R"(\newcommand{\a}{\a\a}\a \begin{itemize} $ \[ {{{ \verb)"));
+    std::string deep;
+    for (int i = 0; i < 5000; ++i) deep += R"(\textbf{)";
+    CHECK_NOTHROW(renderLatex(deep));
 }

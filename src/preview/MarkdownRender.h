@@ -16,4 +16,7 @@ std::string renderMarkdown(std::string_view markdown, const ImageLoader& images 
 
 std::string base64(std::string_view bytes);
 
+// Replaces the src of local <img> tags produced by a renderer with data: URIs.
+void embedImages(std::string& html, const ImageLoader& images);
+
 } // namespace zen

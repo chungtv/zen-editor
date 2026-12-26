@@ -237,13 +237,14 @@ void MainFrame::updatePreview()
 {
     EditorView* editor = current();
     if (!editor || !previewShown()) return;
-    if (std::string_view(editor->language().id) != "markdown") {
-        m_preview->showNotice(U("Tab này không phải Markdown."));
+    const std::string_view language = editor->language().id;
+    if (language != "markdown" && language != "latex") {
+        m_preview->showNotice(U("Chỉ xem trước được Markdown và LaTeX."));
     } else if (editor->GetLength() > kLargestPreview) {
         m_preview->showNotice(U("File quá lớn để xem trước."));
     } else {
         const fs::path dir = editor->path().empty() ? fs::path() : toPath(editor->path()).parent_path();
-        m_preview->show(editor->textView(), dir);
+        m_preview->show(editor->textView(), dir, language == "latex");
         syncPreviewScroll();
     }
 }

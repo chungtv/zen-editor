@@ -28,7 +28,8 @@ add_library(zencore STATIC
   src/editor/LanguageRegistry.cpp
   src/workspace/Session.cpp
   src/search/FolderSearch.cpp
-  src/preview/MarkdownRender.cpp)
+  src/preview/MarkdownRender.cpp
+  src/preview/LatexRender.cpp)
 target_link_libraries(zencore PRIVATE md4c)
 target_include_directories(zencore PUBLIC src)
 if(APPLE)

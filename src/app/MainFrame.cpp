@@ -668,7 +668,7 @@ void MainFrame::buildMenus()
 
     auto* view = new wxMenu;
     view->AppendCheckItem(ID_Tree, U("Cây thư mục\tCtrl+B"));
-    view->AppendCheckItem(ID_Preview, U("Xem trước Markdown\tCtrl+Shift+V"));
+    view->AppendCheckItem(ID_Preview, U("Xem trước Markdown, LaTeX\tCtrl+Shift+V"));
     view->AppendSeparator();
     view->AppendCheckItem(ID_Wrap, U("Ngắt dòng tự động"));
     view->AppendCheckItem(ID_Whitespace, U("Hiện khoảng trắng"));

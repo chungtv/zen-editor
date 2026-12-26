@@ -63,7 +63,13 @@ std::string renderMarkdown(std::string_view markdown, const ImageLoader& images)
                 static_cast<std::string*>(out)->append(text, size);
             },
             &html, MD_DIALECT_GITHUB | MD_FLAG_NOHTML | MD_FLAG_LATEXMATHSPANS, 0);
-    if (!images) return html;
+    embedImages(html, images);
+    return html;
+}
+
+void embedImages(std::string& html, const ImageLoader& images)
+{
+    if (!images) return;
 
     // Raw HTML is disabled, so every <img was produced by the renderer.
     const std::string_view tag = "<img src=\"";
@@ -76,7 +82,6 @@ std::string renderMarkdown(std::string_view markdown, const ImageLoader& images)
         const std::string data = images(percentDecode(url));
         if (!data.empty()) html.replace(start, end - start, data);
     }
-    return html;
 }
 
 } // namespace zen

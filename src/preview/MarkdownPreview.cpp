@@ -10,6 +10,7 @@
 
 #include "document/FileIO.h"
 #include "editor/EditorView.h"
+#include "preview/LatexRender.h"
 #include "preview/MarkdownRender.h"
 
 namespace fs = std::filesystem;
@@ -63,6 +64,10 @@ std::string page(bool dark)
            "blockquote{margin:0;padding-left:14px;border-left:4px solid var(--line);color:var(--muted)}"
            "table{border-collapse:collapse;display:block;overflow:auto}td,th{border:1px solid var(--line);padding:4px 10px}"
            "hr{border:0;border-top:1px solid var(--line)}.notice{color:var(--muted)}"
+           // Used by the LaTeX rendering.
+           ".pb{display:block;height:.8em}.center,.title,.caption{text-align:center}.title h1{border:0}"
+           ".caption{color:var(--muted);margin:6px 0}.block{margin:10px 0}.ref{color:var(--muted)}"
+           ".caps{font-variant:small-caps}li.labelled{list-style:none}.center table{margin:0 auto;width:max-content}"
            "</style></head><body><main id=\"c\"></main>"
            "<script nonce=\"zen\">" + fileText(katexFolder() / "katex.min.js") + "</script>"
            "<script nonce=\"zen\">"
@@ -138,15 +143,26 @@ void MarkdownPreview::setBody(const std::string& html)
     scrollTo(m_fraction);
 }
 
-void MarkdownPreview::show(std::string_view markdown, const fs::path& folder)
+void MarkdownPreview::show(std::string_view text, const fs::path& folder, bool latex)
 {
-    setBody(renderMarkdown(markdown, [&folder](const std::string& name) -> std::string {
-        const fs::path path = folder / fs::path(std::u8string(name.begin(), name.end()));
+    const ImageLoader images = [&folder, latex](const std::string& name) -> std::string {
+        fs::path path = folder / fs::path(std::u8string(name.begin(), name.end()));
+        // \includegraphics usually leaves the extension out.
+        if (latex && !path.has_extension()) {
+            for (const char* extension : {".png", ".jpg", ".jpeg"}) {
+                std::error_code missing;
+                if (fs::is_regular_file(fs::path(path) += extension, missing)) {
+                    path += extension;
+                    break;
+                }
+            }
+        }
         const std::string mime = mimeType(path.extension().string());
         std::error_code ec;
         if (mime.empty() || !fs::is_regular_file(path, ec) || fs::file_size(path, ec) > kMaxImage) return {};
         return "data:" + mime + ";base64," + base64(fileText(path));
-    }));
+    };
+    setBody(latex ? renderLatex(text, images) : renderMarkdown(text, images));
 }
 
 void MarkdownPreview::showNotice(const wxString& message)
