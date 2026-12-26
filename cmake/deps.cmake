@@ -12,11 +12,13 @@ set(wxBUILD_PRECOMP ON CACHE STRING "" FORCE)
 
 # Drop the parts ZenEditor never uses, to keep the binary and build tree small.
 foreach(_opt MEDIACTRL RIBBON PROPGRID RICHTEXT OPENGL DEBUGREPORT GRID HTML XRC
-             SOCKETS_HTTP WEBREQUEST SOUND JOYSTICK
+             SOCKETS_HTTP SOUND JOYSTICK
              HELP WXHTML_HELP MS_HTML_HELP LIBTIFF)
   set(wxUSE_${_opt} OFF CACHE BOOL "" FORCE)
 endforeach()
 set(wxUSE_STC ON CACHE BOOL "" FORCE)
+# Update check and download, through the system's own HTTPS stack.
+set(wxUSE_WEBREQUEST ON CACHE BOOL "" FORCE)
 set(wxUSE_AUI ON CACHE BOOL "" FORCE)
 set(wxUSE_WEBVIEW ON CACHE BOOL "" FORCE)
 if(WIN32)

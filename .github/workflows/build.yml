@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [main]
+    tags: ['v*'] # publishes a release; path filters do not apply to tags
     paths-ignore: ['docs/**', '*.md']
   pull_request:
   workflow_dispatch:
@@ -42,8 +43,8 @@ jobs:
           if-no-files-found: error
 
   macos:
-    # macOS minutes cost ten times as much on private repositories.
-    if: github.event_name == 'workflow_dispatch'
+    # Built on request and for releases only; Windows covers every push.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -57,3 +58,25 @@ jobs:
           name: ZenEditor-macos-arm64
           path: build/*.dmg
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -q "project(ZenEditor VERSION $version " CMakeLists.txt || { echo "Tag does not match CMakeLists.txt"; exit 1; }
+          bash packaging/make-manifest.sh "$version" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" out
+          sed '1,/^$/d' out/update.txt > notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --title "ZenEditor $version" --notes-file notes.md --latest

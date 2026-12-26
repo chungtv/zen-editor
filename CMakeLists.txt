@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
-project(ZenEditor VERSION 0.1.0 LANGUAGES C CXX)
+project(ZenEditor VERSION 0.2.0 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)
 endif()
@@ -30,7 +30,8 @@ add_library(zencore STATIC
   src/workspace/Session.cpp
   src/search/FolderSearch.cpp
   src/preview/MarkdownRender.cpp
-  src/preview/LatexRender.cpp)
+  src/preview/LatexRender.cpp
+  src/update/Release.cpp)
 target_link_libraries(zencore PRIVATE md4c)
 target_include_directories(zencore PUBLIC src)
 if(APPLE)
@@ -47,12 +48,14 @@ add_library(zenapp STATIC
   src/app/EditCommands.cpp
   src/app/Toolbar.cpp
   src/app/Settings.cpp
+  src/app/Updater.cpp
+  src/app/Install.cpp
   src/preview/MarkdownPreview.cpp
   src/search/FindBar.cpp
   src/search/TextSearch.cpp
   src/workspace/FolderTree.cpp)
 target_compile_definitions(zenapp PRIVATE ZENEDITOR_VERSION="${PROJECT_VERSION}")
-target_link_libraries(zenapp PUBLIC zenview wx::aui wx::webview)
+target_link_libraries(zenapp PUBLIC zenview wx::aui wx::webview wx::net)
 if(WIN32)
   target_sources(zenapp PRIVATE src/app/Forward_win.cpp)
 endif()

@@ -12,6 +12,17 @@ Lệnh dùng trong Terminal (tùy chọn):
 sudo ln -s /Applications/ZenEditor.app/Contents/Resources/bin/zeneditor /usr/local/bin/zeneditor
 ```
 
+## Cập nhật
+App kiểm tra bản mới khi mở (tối đa một lần mỗi ngày, tắt được trong Cài đặt) hoặc qua menu
+**Trợ giúp > Kiểm tra cập nhật**. Bản portable trên Windows chỉ được dẫn tới trang tải.
+
+## Phát hành
+1. Tăng `VERSION` trong `CMakeLists.txt` và thêm mục cùng số vào `CHANGELOG.md`.
+2. `git tag v<version>` rồi `git push origin v<version>`.
+
+GitHub Actions build hai nền tảng, đăng Release kèm `update.txt`. Ai đẩy được tag là đưa được
+bản cài tới mọi máy, vì vậy cần giữ kỹ tài khoản GitHub (bật xác thực hai bước).
+
 ## Build
 Cần Xcode Command Line Tools, CMake 3.28+ và Ninja.
 

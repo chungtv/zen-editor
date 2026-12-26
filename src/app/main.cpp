@@ -52,6 +52,7 @@ public:
             });
 #endif
         m_frame->Show();
+        if (first) m_frame->checkForUpdatesAtStartup();
 #ifdef __WXOSX__
         zen::registerFinderService([this](const wxArrayString& files) { MacOpenFiles(files); });
 #endif

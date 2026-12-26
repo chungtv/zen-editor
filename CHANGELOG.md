@@ -1,0 +1,9 @@
+# Lịch sử phiên bản
+
+Phần của phiên bản đang phát hành được hiện trong hộp thoại cập nhật của app.
+
+## 0.2.0
+- Tự kiểm tra bản mới, hỏi rồi tải, cài và mở lại (menu Trợ giúp > Kiểm tra cập nhật).
+- Tự nhận ngôn ngữ khi dán vào tab mới.
+- Cài đặt: font, cỡ chữ, Tab, ngắt dòng; nhớ mức phóng to.
+- Windows: chữ rõ và đậm hơn.

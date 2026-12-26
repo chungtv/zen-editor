@@ -13,6 +13,7 @@
 #include <wx/webview.h>
 
 #include "app/UiText.h"
+#include "app/Updater.h"
 #include "preview/MarkdownPreview.h"
 #include "workspace/FolderTree.h"
 

@@ -20,6 +20,7 @@ namespace zen {
 
 class FolderTree;
 class MarkdownPreview;
+class Updater;
 
 class MainFrame : public wxFrame {
 public:
@@ -29,6 +30,9 @@ public:
 
     // Opens a file in a tab, or focuses the tab that already shows it.
     void openFile(const wxString& path);
+
+    // Looks for a newer release a moment after the window is up.
+    void checkForUpdatesAtStartup();
 
     // Showing the window focuses the first editor, which would change tabs.
     bool Show(bool show = true) override;
@@ -124,6 +128,7 @@ private:
     MarkdownPreview* m_preview = nullptr;
     wxTimer m_watch{this};
     wxTimer m_previewDelay{this};
+    std::unique_ptr<Updater> m_updater;
     bool m_checkingDisk = false;
     std::thread m_search;
     std::atomic<bool> m_cancelSearch{false};

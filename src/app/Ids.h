@@ -19,7 +19,7 @@ enum : int {
     ID_TrimTrailing, ID_TrimLeading, ID_TabsToSpaces, ID_SpacesToTabs,
     ID_Bookmark, ID_NextBookmark, ID_PrevBookmark, ID_ClearBookmarks,
     ID_ShowEol, ID_Guides, ID_WrapSymbol, ID_FoldAll, ID_UnfoldAll,
-    ID_Toolbar, ID_OnTop, ID_FullScreen, ID_Summary,
+    ID_Toolbar, ID_OnTop, ID_FullScreen, ID_Summary, ID_CheckUpdate,
     ID_Language = wxID_HIGHEST + 200,    // + language index
     ID_Reopen = wxID_HIGHEST + 300,      // + format index
     ID_SaveFormat = wxID_HIGHEST + 320,  // + format index

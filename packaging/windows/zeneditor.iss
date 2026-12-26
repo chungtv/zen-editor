@@ -52,3 +52,11 @@ Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\zenedito
 
 [Run]
 Filename: "{app}\ZenEditor.exe"; Description: "{cm:LaunchProgram,ZenEditor}"; Flags: nowait postinstall skipifsilent
+; A silent install started by the app's own update check opens it again.
+Filename: "{app}\ZenEditor.exe"; Flags: nowait skipifnotsilent; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;

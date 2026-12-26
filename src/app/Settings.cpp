@@ -26,7 +26,7 @@ constexpr int kMinZoom = -8, kMaxZoom = 20;
 
 struct Options {
     EditorPrefs editor;
-    bool wrap, whitespace, eol, guides, wrapSymbol, toolbar;
+    bool wrap, whitespace, eol, guides, wrapSymbol, toolbar, updates;
 };
 
 class SettingsDialog : public wxDialog {
@@ -75,11 +75,12 @@ public:
         m_guides = check("Hiện đường thụt lề");
         m_wrapSymbol = check("Hiện dấu ngắt dòng");
         m_toolbar = check("Hiện thanh công cụ");
+        m_updates = check("Tự kiểm tra bản mới khi mở app");
 
         auto* buttons = new wxBoxSizer(wxHORIZONTAL);
         auto* reset = new wxButton(this, wxID_ANY, U("Mặc định"));
         reset->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-            show(Options{EditorPrefs{}, false, false, false, true, false, true});
+            show(Options{EditorPrefs{}, false, false, false, true, false, true, true});
         });
         buttons->Add(reset);
         buttons->AddStretchSpacer();
@@ -110,6 +111,7 @@ public:
         o.guides = m_guides->GetValue();
         o.wrapSymbol = m_wrapSymbol->GetValue();
         o.toolbar = m_toolbar->GetValue();
+        o.updates = m_updates->GetValue();
         return o;
     }
 
@@ -128,13 +130,15 @@ private:
         m_guides->SetValue(o.guides);
         m_wrapSymbol->SetValue(o.wrapSymbol);
         m_toolbar->SetValue(o.toolbar);
+        m_updates->SetValue(o.updates);
     }
 
     Options m_options;
     wxChoice* m_font;
     wxSpinCtrl* m_size;
     wxSpinCtrl* m_tab;
-    wxCheckBox *m_spaces, *m_wrap, *m_whitespace, *m_eol, *m_guides, *m_wrapSymbol, *m_toolbar;
+    wxCheckBox *m_spaces, *m_wrap, *m_whitespace, *m_eol, *m_guides, *m_wrapSymbol, *m_toolbar,
+        *m_updates;
 };
 
 } // namespace
@@ -200,7 +204,8 @@ void MainFrame::zoomPreview()
 void MainFrame::showSettings()
 {
     SettingsDialog dialog(this, {editorPrefs(), m_wrap, m_whitespace, m_eolMarks, m_guides,
-                                 m_wrapSymbol, m_showToolbar});
+                                 m_wrapSymbol, m_showToolbar,
+                                 wxConfigBase::Get()->ReadBool("/update/auto", true)});
     if (dialog.ShowModal() != wxID_OK) return;
     const Options o = dialog.result();
     const bool resized = o.editor.fontSize != editorPrefs().fontSize;
@@ -214,6 +219,7 @@ void MainFrame::showSettings()
     // A newly chosen size is shown as chosen.
     if (resized) m_zoom = 0;
     applySettings();
+    wxConfigBase::Get()->Write("/update/auto", o.updates);
     saveSettings();
 }
 

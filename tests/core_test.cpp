@@ -1,3 +1,4 @@
+#include "update/Release.h"
 #include <filesystem>
 #include <fstream>
 
@@ -313,4 +314,44 @@ TEST_CASE("the language of pasted text is guessed from its content")
         CHECK(std::string(guessLanguage(content).id) == id);
     }
     CHECK(std::string(guessLanguage(std::string(100000, 'a')).id) == "text");
+}
+
+TEST_CASE("release versions are compared as numbers")
+{
+    CHECK(zen::isNewerVersion("0.10.0", "0.9.1"));
+    CHECK(zen::isNewerVersion("1.0", "0.9.9"));
+    CHECK_FALSE(zen::isNewerVersion("0.2.0", "0.2.0"));
+    CHECK_FALSE(zen::isNewerVersion("0.2", "0.2.0"));
+    CHECK_FALSE(zen::isNewerVersion("abc", "0.2.0"));
+    CHECK_FALSE(zen::isNewerVersion("0.3.", "0.2.0"));
+}
+
+TEST_CASE("a release manifest gives the installer of one platform")
+{
+    const std::string hash(64, 'a');
+    const std::string manifest = "version=0.3.0\r\nwindows_url=https://x/w.exe\nwindows_sha256=" + hash +
+                                 "\n\n- one\n- two\n";
+    const auto release = zen::parseRelease(manifest, "windows");
+    REQUIRE(release);
+    CHECK(release->version == "0.3.0");
+    CHECK(release->url == "https://x/w.exe");
+    CHECK(release->sha256 == hash);
+    CHECK(release->notes == "- one\n- two\n");
+    CHECK_FALSE(zen::parseRelease(manifest, "macos"));
+    CHECK_FALSE(zen::parseRelease("<html>Not Found</html>", "windows"));
+}
+
+TEST_CASE("sha256 of a file")
+{
+    const auto file = std::filesystem::temp_directory_path() / "zen-sha256-test";
+    auto digest = [&](const std::string& content) {
+        std::ofstream(file, std::ios::binary) << content;
+        return zen::sha256OfFile(file);
+    };
+    CHECK(digest("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(digest("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    // Spans several reads and needs an extra padding block.
+    CHECK(digest(std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    std::filesystem::remove(file);
+    CHECK(zen::sha256OfFile(file).empty());
 }

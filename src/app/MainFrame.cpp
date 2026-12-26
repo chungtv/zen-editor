@@ -16,6 +16,7 @@
 
 #include "app/Ids.h"
 #include "app/UiText.h"
+#include "app/Updater.h"
 #include "editor/EditorCommands.h"
 
 namespace zen {
@@ -100,6 +101,7 @@ MainFrame::MainFrame(const wxString& sessionDir)
     SetStatusWidths(FieldCount, widths);
     GetStatusBar()->Bind(wxEVT_LEFT_DOWN, &MainFrame::onStatusClick, this);
 
+    m_updater = std::make_unique<Updater>(this);
     createPanels();
     buildMenus();
     buildToolbar();
@@ -138,6 +140,8 @@ MainFrame::MainFrame(const wxString& sessionDir)
         m_autosave.Start(3000);
     }
 }
+
+void MainFrame::checkForUpdatesAtStartup() { m_updater->checkAtStartup(); }
 
 bool MainFrame::Show(bool show)
 {
@@ -702,6 +706,7 @@ void MainFrame::buildMenus()
     encoding->AppendSubMenu(eolMenu(), U("Kiểu xuống dòng"));
 
     auto* help = new wxMenu;
+    help->Append(ID_CheckUpdate, U("Kiểm tra cập nhật..."));
     help->Append(wxID_ABOUT, U("Giới thiệu ZenEditor"));
 
     auto* bar = new wxMenuBar;
@@ -809,6 +814,7 @@ void MainFrame::bindCommands()
         if (wxFileExists(path)) openFile(path);
         else wxMessageBox(U("File không còn nữa:\n") + path, "ZenEditor", wxOK, this);
     }, wxID_FILE1, wxID_FILE9 + 1);
+    on(ID_CheckUpdate, [this] { m_updater->checkNow(); });
     on(wxID_ABOUT, [this] {
         wxMessageBox(U("ZenEditor " ZENEDITOR_VERSION "\nXem và sửa file, nhẹ và nhanh.\nZENTECH"),
                      U("Giới thiệu"), wxOK | wxICON_INFORMATION, this);
@@ -918,6 +924,7 @@ void MainFrame::onClose(wxCloseEvent& event)
             m_tabs->SetSelection(i);
             if (!confirmClose(editorAt(i)) && event.CanVeto()) {
                 event.Veto();
+                m_updater->cancelPending();
                 if (!m_sessionDir.empty()) m_autosave.Start(3000);
                 m_watch.Start(2000);
                 return;
@@ -932,6 +939,7 @@ void MainFrame::onClose(wxCloseEvent& event)
     }
     m_history.Save(*config);
     saveSettings(); // also flushes
+    m_updater->installPending();
     event.Skip();
 }
 
