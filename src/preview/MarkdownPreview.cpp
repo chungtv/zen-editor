@@ -143,24 +143,39 @@ void MarkdownPreview::setBody(const std::string& html)
     scrollTo(m_fraction);
 }
 
+namespace {
+
+// \includegraphics usually leaves the extension out.
+fs::path withImageExtension(const fs::path& path)
+{
+    if (path.has_extension()) return path;
+    const char* const extensions[] = {".png", ".jpg", ".jpeg"};
+    for (const char* extension : extensions) {
+        fs::path candidate = path;
+        candidate += extension;
+        std::error_code missing;
+        if (fs::is_regular_file(candidate, missing)) return candidate;
+    }
+    return path;
+}
+
+// A data: URI for an image next to the document, or "".
+std::string embeddedImage(const fs::path& folder, const std::string& name, bool latex)
+{
+    fs::path path = folder / fs::path(std::u8string(name.begin(), name.end()));
+    if (latex) path = withImageExtension(path);
+    const std::string mime = mimeType(path.extension().string());
+    std::error_code ec;
+    if (mime.empty() || !fs::is_regular_file(path, ec) || fs::file_size(path, ec) > kMaxImage) return {};
+    return "data:" + mime + ";base64," + base64(fileText(path));
+}
+
+} // namespace
+
 void MarkdownPreview::show(std::string_view text, const fs::path& folder, bool latex)
 {
-    const ImageLoader images = [&folder, latex](const std::string& name) -> std::string {
-        fs::path path = folder / fs::path(std::u8string(name.begin(), name.end()));
-        // \includegraphics usually leaves the extension out.
-        if (latex && !path.has_extension()) {
-            for (const char* extension : {".png", ".jpg", ".jpeg"}) {
-                std::error_code missing;
-                if (fs::is_regular_file(fs::path(path) += extension, missing)) {
-                    path += extension;
-                    break;
-                }
-            }
-        }
-        const std::string mime = mimeType(path.extension().string());
-        std::error_code ec;
-        if (mime.empty() || !fs::is_regular_file(path, ec) || fs::file_size(path, ec) > kMaxImage) return {};
-        return "data:" + mime + ";base64," + base64(fileText(path));
+    const ImageLoader images = [&folder, latex](const std::string& name) {
+        return embeddedImage(folder, name, latex);
     };
     setBody(latex ? renderLatex(text, images) : renderMarkdown(text, images));
 }
