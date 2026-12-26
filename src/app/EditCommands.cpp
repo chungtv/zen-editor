@@ -150,6 +150,7 @@ void MainFrame::bindEditCommands()
             this->*option = !(this->*option);
             for (std::size_t i = 0; i < m_tabs->GetPageCount(); ++i) applyViewOptions(editorAt(i));
             syncMenus();
+            saveSettings();
         }, id);
     }
     edit(ID_FoldAll, [](EditorView* e) { e->FoldAll(wxSTC_FOLDACTION_CONTRACT); });
@@ -160,6 +161,7 @@ void MainFrame::bindEditCommands()
         if (GetToolBar()) GetToolBar()->Show(m_showToolbar);
         SendSizeEvent();
         syncMenus();
+        saveSettings();
     }, ID_Toolbar);
     Bind(wxEVT_MENU, [this](wxCommandEvent& event) {
         const long style = GetWindowStyleFlag();

@@ -85,12 +85,7 @@ MainFrame::MainFrame(const wxString& sessionDir)
     auto* config = wxConfigBase::Get();
     SetSize(FromDIP(wxSize(static_cast<int>(config->ReadLong("/window/width", 1000)),
                            static_cast<int>(config->ReadLong("/window/height", 680)))));
-    m_wrap = config->ReadBool("/view/wrap", false);
-    m_whitespace = config->ReadBool("/view/whitespace", false);
-    m_eolMarks = config->ReadBool("/view/eol", false);
-    m_guides = config->ReadBool("/view/guides", true);
-    m_wrapSymbol = config->ReadBool("/view/wrapSymbol", false);
-    m_showToolbar = config->ReadBool("/view/toolbar", true);
+    loadSettings();
     m_history.Load(*config);
 
     m_tabs = new wxAuiNotebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
@@ -178,6 +173,12 @@ EditorView* MainFrame::addEditor()
     const wxString id = wxString::Format("%s-%u.bak", wxGetUTCTimeMillis().ToString(), ++m_nextBackup);
     editor->setBackupId(id.ToStdString());
     applyViewOptions(editor);
+    editor->SetZoom(m_zoom);
+    // Ctrl + wheel or a pinch in one tab applies to all of them.
+    editor->Bind(wxEVT_STC_ZOOM, [this, editor](wxStyledTextEvent& e) {
+        if (editor->GetZoom() != m_zoom) setZoom(editor->GetZoom());
+        e.Skip();
+    });
     editor->SetDropTarget(new DropTarget(this, editor));
     auto changed = [this, editor](wxStyledTextEvent& e) {
         const int page = pageOf(editor);
@@ -660,6 +661,8 @@ void MainFrame::buildMenus()
     edit->Append(wxID_PASTE, U("Dán\tCtrl+V"));
     edit->Append(wxID_SELECTALL, U("Chọn tất cả\tCtrl+A"));
     appendEditItems(edit);
+    edit->AppendSeparator();
+    edit->Append(wxID_PREFERENCES, U("Cài đặt...\tCtrl+,"));
 
     auto* search = new wxMenu;
     search->Append(ID_Find, U("Tìm...\tCtrl+F"));
@@ -781,9 +784,10 @@ void MainFrame::bindCommands()
     Bind(wxEVT_MENU, [this](wxCommandEvent& event) { showPreview(event.IsChecked()); }, ID_Preview);
     edit(ID_GoToLine, [this](EditorView*) { goToLine(); });
 
-    edit(wxID_ZOOM_IN, [](EditorView* e) { e->ZoomIn(); });
-    edit(wxID_ZOOM_OUT, [](EditorView* e) { e->ZoomOut(); });
-    edit(wxID_ZOOM_100, [](EditorView* e) { e->SetZoom(0); });
+    on(wxID_ZOOM_IN, [this] { setZoom(m_zoom + 1); });
+    on(wxID_ZOOM_OUT, [this] { setZoom(m_zoom - 1); });
+    on(wxID_ZOOM_100, [this] { setZoom(0); });
+    on(wxID_PREFERENCES, [this] { showSettings(); });
 
     for (std::size_t i = 0; i < languages().size(); ++i)
         edit(ID_Language + static_cast<int>(i), [this, i](EditorView* e) {
@@ -923,14 +927,8 @@ void MainFrame::onClose(wxCloseEvent& event)
         config->Write("/window/width", static_cast<long>(size.x));
         config->Write("/window/height", static_cast<long>(size.y));
     }
-    config->Write("/view/wrap", m_wrap);
-    config->Write("/view/whitespace", m_whitespace);
-    config->Write("/view/eol", m_eolMarks);
-    config->Write("/view/guides", m_guides);
-    config->Write("/view/wrapSymbol", m_wrapSymbol);
-    config->Write("/view/toolbar", m_showToolbar);
     m_history.Save(*config);
-    config->Flush();
+    saveSettings(); // also flushes
     event.Skip();
 }
 

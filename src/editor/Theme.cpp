@@ -404,14 +404,37 @@ int scintillaLexer(Lexer lexer)
     return wxSTC_LEX_NULL;
 }
 
+EditorPrefs& editorPrefs()
+{
+    static EditorPrefs prefs;
+    return prefs;
+}
+
+const char* defaultFontFace()
+{
+#ifdef __WXMSW__
+    return "Consolas";
+#else
+    return "Menlo";
+#endif
+}
+
+int defaultFontSize()
+{
+#ifdef __WXMSW__
+    return 11;
+#else
+    return 13;
+#endif
+}
+
 void applyTheme(wxStyledTextCtrl& editor, Lexer lexer, bool dark)
 {
     const Palette& p = dark ? kDark : kLight;
-#ifdef __WXMSW__
-    const wxFont font(wxFontInfo(11).Family(wxFONTFAMILY_TELETYPE).FaceName("Consolas"));
-#else
-    const wxFont font(wxFontInfo(13).Family(wxFONTFAMILY_TELETYPE).FaceName("Menlo"));
-#endif
+    const EditorPrefs& prefs = editorPrefs();
+    const wxString face = prefs.font.empty() ? wxString(defaultFontFace()) : wxString::FromUTF8(prefs.font.c_str());
+    const int size = prefs.fontSize > 0 ? prefs.fontSize : defaultFontSize();
+    const wxFont font(wxFontInfo(size).Family(wxFONTFAMILY_TELETYPE).FaceName(face));
     editor.StyleSetFont(wxSTC_STYLE_DEFAULT, font);
     editor.StyleSetForeground(wxSTC_STYLE_DEFAULT, rgb(p.fg));
     editor.StyleSetBackground(wxSTC_STYLE_DEFAULT, rgb(p.bg));

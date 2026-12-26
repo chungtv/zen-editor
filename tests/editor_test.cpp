@@ -8,6 +8,7 @@
 #include "app/MainFrame.h"
 #include "editor/EditorCommands.h"
 #include "editor/EditorView.h"
+#include "editor/Theme.h"
 #include "search/TextSearch.h"
 
 using namespace zen;
@@ -311,4 +312,36 @@ TEST_CASE("edit menu: lines, comments, case and bookmarks")
     gotoBookmark(e, false);
     CHECK(e.GetCurrentLine() == 3);
     CHECK(summarize(e).words == 4);
+}
+
+TEST_CASE("one zoom level for all tabs, and it is remembered")
+{
+    auto* first = new MainFrame();
+    wxCommandEvent in(wxEVT_MENU, wxID_ZOOM_IN), reset(wxEVT_MENU, wxID_ZOOM_100);
+    first->ProcessWindowEvent(reset);
+    first->ProcessWindowEvent(in);
+    first->ProcessWindowEvent(in);
+    CHECK(first->editorAt(0)->GetZoom() == 2);
+    wxCommandEvent add(wxEVT_MENU, wxID_NEW);
+    first->ProcessWindowEvent(add);
+    CHECK(first->editorAt(1)->GetZoom() == 2);
+    delete first;
+
+    auto* second = new MainFrame();
+    CHECK(second->editorAt(0)->GetZoom() == 2);
+    second->ProcessWindowEvent(reset);
+    delete second;
+}
+
+TEST_CASE("tab settings follow the file, else the user's choice")
+{
+    editorPrefs().tabWidth = 2;
+    editorPrefs().useSpaces = true;
+    Fixture f;
+    CHECK(f.editor->GetTabWidth() == 2);
+    CHECK_FALSE(f.editor->GetUseTabs());
+    wxString error;
+    REQUIRE(f.editor->load(f.write("t.py", "if x:\n\ty = 1\n"), error));
+    CHECK(f.editor->GetUseTabs()); // the file uses tabs
+    editorPrefs() = EditorPrefs{};
 }

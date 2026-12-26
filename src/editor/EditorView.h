@@ -56,6 +56,7 @@ public:
     void setLanguage(const Language& language);
     void refreshTheme();
     void setWrap(bool wrap);
+    void applyPrefs(); // font and tab settings changed
 
 private:
     void setText(std::string_view utf8, bool large);

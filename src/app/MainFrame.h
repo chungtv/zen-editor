@@ -88,6 +88,12 @@ private:
     void buildMenus();
     void bindCommands();
     void buildToolbar();
+    void loadSettings();
+    void saveSettings();
+    void showSettings();
+    void applySettings();
+    void setZoom(int zoom);
+    void zoomPreview();
     void appendEditItems(wxMenu* edit);
     void appendViewItems(wxMenu* view);
     void bindEditCommands();
@@ -129,6 +135,7 @@ private:
     bool m_guides = true;
     bool m_wrapSymbol = false;
     bool m_showToolbar = true;
+    int m_zoom = 0;
 };
 
 } // namespace zen

@@ -43,6 +43,7 @@ const Button kButtons[] = {
     {ID_Tree, "Cây thư mục", "<path d='M2 2.500h5 M4 2.500v11h3 M4 8h3 M9 6.500h5v3H9z M9 12h5v3H9z'/>", true},
     {ID_Preview, "Xem trước", "<path d='M1.500 8s2.500-4.500 6.500-4.500s6.500 4.500 6.500 4.500s-2.500 4.500-6.500 4.500s-6.500-4.500-6.500-4.500z'/><circle cx='8' cy='8' r='2'/>", true},
     {ID_SplitRight, "Chia đôi màn hình", "<path d='M1.500 2.500h13v11h-13z M8 2.500v11'/>", false},
+    {wxID_PREFERENCES, "Cài đặt", "<path d='M2 4h12 M2 8h12 M2 12h12'/><circle cx='10' cy='4' r='1.700'/><circle cx='5' cy='8' r='1.700'/><circle cx='11' cy='12' r='1.700'/>", false},
 };
 
 wxBitmapBundle icon(const char* shape, const wxColour& colour)
@@ -65,7 +66,14 @@ void MainFrame::buildToolbar()
     const wxColour colour = wxSystemSettings::GetAppearance().IsDark() ? wxColour(0xD6, 0xDB, 0xE1)
                                                                        : wxColour(0x1A, 0x36, 0x52);
     bar->SetToolBitmapSize(FromDIP(wxSize(18, 18)));
+    bool separated = true;
     for (const Button& b : kButtons) {
+#ifdef __WXOSX__
+        // The window title bar is short of room, and these keys are universal.
+        if (b.id == wxID_CUT || b.id == wxID_COPY || b.id == wxID_PASTE) continue;
+#endif
+        if (!b.id && separated) continue;
+        separated = !b.id;
         if (!b.id) {
             bar->AddSeparator();
             continue;

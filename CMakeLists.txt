@@ -45,6 +45,7 @@ add_library(zenapp STATIC
   src/app/MainFramePanels.cpp
   src/app/EditCommands.cpp
   src/app/Toolbar.cpp
+  src/app/Settings.cpp
   src/preview/MarkdownPreview.cpp
   src/search/FindBar.cpp
   src/search/TextSearch.cpp

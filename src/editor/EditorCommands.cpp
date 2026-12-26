@@ -227,7 +227,9 @@ void changeCase(wxStyledTextCtrl& e, CaseCommand command)
             inWord = CharCase::isWord(c) || c == L'\'';
             c = upper ? CharCase::upper(c) : CharCase::lower(c);
         }
-        const auto utf8 = wxString(text).utf8_str();
+        // Keep the string alive: utf8_str() may only point into it.
+        const wxString changed(text);
+        const auto utf8 = changed.utf8_str();
         replaceRange(e, start, end, std::string(utf8.data(), utf8.length()));
         if (ranges.size() == 1) e.SetSelection(start, start + static_cast<int>(utf8.length()));
     }

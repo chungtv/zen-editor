@@ -245,6 +245,7 @@ void MainFrame::updatePreview()
     } else {
         const fs::path dir = editor->path().empty() ? fs::path() : toPath(editor->path()).parent_path();
         m_preview->show(editor->textView(), dir, language == "latex");
+        zoomPreview();
         syncPreviewScroll();
     }
 }

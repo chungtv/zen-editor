@@ -73,12 +73,19 @@ EditorView::EditorView(wxWindow* parent, int untitledNumber)
     SetVirtualSpaceOptions(wxSTC_VS_RECTANGULARSELECTION);
     SetScrollWidth(1);
     SetScrollWidthTracking(true);
-    SetTabWidth(4);
+    SetTabWidth(editorPrefs().tabWidth);
+    SetIndent(editorPrefs().tabWidth);
+    SetUseTabs(!editorPrefs().useSpaces);
     SetBackSpaceUnIndents(true);
     refreshTheme();
     updateLineMargin();
 
     Bind(wxEVT_STC_UPDATEUI, &EditorView::onUpdateUI, this);
+    Bind(wxEVT_STC_ZOOM, [this](wxStyledTextEvent& event) {
+        m_marginDigits = 0; // the number margin must be measured again
+        updateLineMargin();
+        event.Skip();
+    });
     Bind(wxEVT_STC_MODIFIED, &EditorView::onModified, this);
     Bind(wxEVT_STC_CHARADDED, &EditorView::onCharAdded, this);
     Bind(wxEVT_STC_MARGINCLICK, &EditorView::onMarginClick, this);
@@ -181,8 +188,18 @@ void EditorView::detectIndentation(std::string_view text)
         if (next == std::string_view::npos) break;
         pos = next + 1;
     }
-    SetUseTabs(tabs > spaces);
-    SetIndent(tabs <= spaces && two * 5 > spaces ? 2 : 4);
+    const EditorPrefs& prefs = editorPrefs();
+    SetTabWidth(prefs.tabWidth);
+    if (tabs == 0 && spaces == 0) {
+        SetUseTabs(!prefs.useSpaces);
+        SetIndent(prefs.tabWidth);
+    } else if (tabs > spaces) {
+        SetUseTabs(true);
+        SetIndent(prefs.tabWidth);
+    } else {
+        SetUseTabs(false);
+        SetIndent(two * 5 > spaces ? 2 : 4);
+    }
 }
 
 std::string_view EditorView::textView()
@@ -302,6 +319,12 @@ void EditorView::refreshTheme()
     m_marginDigits = 0;
     updateLineMargin();
     if (!m_large) Colourise(0, 0); // restart styling; the visible part is done on paint
+}
+
+void EditorView::applyPrefs()
+{
+    detectIndentation(textView());
+    refreshTheme();
 }
 
 void EditorView::setWrap(bool wrap)
