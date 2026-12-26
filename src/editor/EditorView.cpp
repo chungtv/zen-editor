@@ -49,6 +49,12 @@ EditorView::EditorView(wxWindow* parent, int untitledNumber)
     : wxStyledTextCtrl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE),
       m_untitled(untitledNumber)
 {
+#ifdef __WXMSW__
+    // The default GDI drawing gives thin, jagged text (no anti-aliasing with
+    // Courier New, for one). DirectWrite draws ClearType as Notepad++ does.
+    SetTechnology(wxSTC_TECHNOLOGY_DIRECTWRITE);
+    SetFontQuality(wxSTC_EFF_QUALITY_LCD_OPTIMIZED);
+#endif
     SetCodePage(wxSTC_CP_UTF8);
     SetEOLMode(static_cast<int>(platformEol())); // Eol matches SC_EOL_* values
     SetMarginType(0, wxSTC_MARGIN_NUMBER);
