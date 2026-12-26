@@ -87,6 +87,11 @@ private:
 
     void buildMenus();
     void bindCommands();
+    void buildToolbar();
+    void appendEditItems(wxMenu* edit);
+    void appendViewItems(wxMenu* view);
+    void bindEditCommands();
+    void applyViewOptions(EditorView* editor);
     wxMenu* languageMenu();
     wxMenu* reopenMenu();
     wxMenu* saveEncodingMenu();
@@ -119,6 +124,11 @@ private:
     unsigned m_searchRun = 0;
     std::vector<Match> m_matches;
     bool m_wrap = false;
+    bool m_whitespace = false;
+    bool m_eolMarks = false;
+    bool m_guides = true;
+    bool m_wrapSymbol = false;
+    bool m_showToolbar = true;
 };
 
 } // namespace zen

@@ -36,12 +36,15 @@ if(APPLE)
   target_sources(zencore PRIVATE src/document/FileIO_mac.mm)
 endif()
 
-add_library(zenview STATIC src/editor/EditorView.cpp src/editor/Theme.cpp)
+add_library(zenview STATIC src/editor/EditorView.cpp src/editor/Theme.cpp
+  src/editor/EditorCommands.cpp)
 target_link_libraries(zenview PUBLIC zencore wx::stc wx::core wx::base)
 
 add_library(zenapp STATIC
   src/app/MainFrame.cpp
   src/app/MainFramePanels.cpp
+  src/app/EditCommands.cpp
+  src/app/Toolbar.cpp
   src/preview/MarkdownPreview.cpp
   src/search/FindBar.cpp
   src/search/TextSearch.cpp

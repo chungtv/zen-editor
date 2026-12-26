@@ -6,6 +6,7 @@
 #include <wx/wx.h>
 
 #include "app/MainFrame.h"
+#include "editor/EditorCommands.h"
 #include "editor/EditorView.h"
 #include "search/TextSearch.h"
 
@@ -232,4 +233,82 @@ int main(int argc, char* argv[])
     const int result = Catch::Session().run(argc, argv);
     wxEntryCleanup();
     return result;
+}
+
+TEST_CASE("double click beside the tabs opens a new tab")
+{
+    Fixture f;
+    auto* main = new MainFrame();
+    const auto before = main->tabs().GetPageCount();
+    wxAuiNotebookEvent event(wxEVT_AUINOTEBOOK_BG_DCLICK, main->tabs().GetId());
+    event.SetEventObject(&main->tabs());
+    main->tabs().ProcessWindowEvent(event);
+    CHECK(main->tabs().GetPageCount() == before + 1);
+    delete main;
+}
+
+TEST_CASE("edit menu: lines, comments, case and bookmarks")
+{
+    Fixture f;
+    EditorView& e = *f.editor;
+    e.SetEOLMode(wxSTC_EOL_LF);
+    auto set = [&e](const char* text) { e.SetText(wxString::FromUTF8(text)); e.GotoPos(0); };
+    auto get = [&e] { return std::string(e.textView()); };
+
+    set("b\na\nb\n\nc\n");
+    transformLines(e, LineCommand::SortAscending);
+    CHECK(get() == "\na\nb\nb\nc\n");
+    transformLines(e, LineCommand::RemoveDuplicates);
+    transformLines(e, LineCommand::RemoveEmpty);
+    CHECK(get() == "a\nb\nc\n");
+    e.SetSelection(e.PositionFromLine(0), e.PositionFromLine(2)); // first two lines only
+    transformLines(e, LineCommand::Reverse);
+    CHECK(get() == "b\na\nc\n");
+
+    set("\tx  \n    y\t\n");
+    transformLines(e, LineCommand::TrimTrailing);
+    CHECK(get() == "\tx\n    y\n");
+    e.SetTabWidth(4);
+    transformLines(e, LineCommand::TabsToSpaces);
+    CHECK(get() == "    x\n    y\n");
+    transformLines(e, LineCommand::SpacesToTabs);
+    CHECK(get() == "\tx\n\ty\n");
+
+    set("  int a;\n\n    int b;\n");
+    const Language& cpp = *findLanguage("cpp");
+    e.SetSelection(0, e.GetLength());
+    CHECK(toggleComment(e, cpp));
+    CHECK(get() == "  // int a;\n\n  //   int b;\n");
+    CHECK(toggleComment(e, cpp));
+    CHECK(get() == "  int a;\n\n    int b;\n");
+    set("<p>x</p>");
+    CHECK(toggleComment(e, *findLanguage("html")));
+    CHECK(get() == "<!-- <p>x</p> -->");
+    CHECK(toggleComment(e, *findLanguage("html")));
+    CHECK(get() == "<p>x</p>");
+    CHECK_FALSE(toggleComment(e, plainText()));
+
+    set("xin CHÀO bạn");
+    e.SelectAll();
+    changeCase(e, CaseCommand::Title);
+    CHECK(get() == "Xin Chào Bạn");
+    changeCase(e, CaseCommand::Invert);
+    CHECK(get() == "xIN cHÀO bẠN");
+    changeCase(e, CaseCommand::Upper);
+    CHECK(get() == "XIN CHÀO BẠN");
+
+    set("một\nhai\nba");
+    joinLines(e);
+    CHECK(get() == "một hai\nba");
+    set("1\n2\n3\n4");
+    toggleBookmark(e, 1);
+    toggleBookmark(e, 3);
+    gotoBookmark(e, true);
+    CHECK(e.GetCurrentLine() == 1);
+    gotoBookmark(e, true);
+    gotoBookmark(e, true);
+    CHECK(e.GetCurrentLine() == 1);
+    gotoBookmark(e, false);
+    CHECK(e.GetCurrentLine() == 3);
+    CHECK(summarize(e).words == 4);
 }

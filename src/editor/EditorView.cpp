@@ -6,6 +6,7 @@
 #include <wx/filename.h>
 #include <wx/settings.h>
 
+#include "editor/EditorCommands.h"
 #include "editor/Theme.h"
 
 namespace zen {
@@ -61,6 +62,11 @@ EditorView::EditorView(wxWindow* parent, int untitledNumber)
     MarkerDefine(wxSTC_MARKNUM_FOLDEREND, wxSTC_MARK_BOXPLUSCONNECTED);
     MarkerDefine(wxSTC_MARKNUM_FOLDEROPENMID, wxSTC_MARK_BOXMINUSCONNECTED);
     MarkerDefine(wxSTC_MARKNUM_FOLDERMIDTAIL, wxSTC_MARK_TCORNER);
+    // Bookmarks, in their own margin.
+    SetMarginType(2, wxSTC_MARGIN_SYMBOL);
+    SetMarginMask(2, 1 << kBookmarkMarker);
+    SetMarginSensitive(2, true);
+    SetMarginWidth(2, FromDIP(12));
     SetMultipleSelection(true);
     SetAdditionalSelectionTyping(true);
     SetMultiPaste(wxSTC_MULTIPASTE_EACH);
@@ -291,6 +297,7 @@ void EditorView::refreshTheme()
     SetProperty("lexer.cpp.track.preprocessor", "0");
     SetProperty("lexer.cpp.backquoted.strings", "1");
     applyTheme(*this, lexer, systemIsDark());
+    MarkerDefine(kBookmarkMarker, wxSTC_MARK_CIRCLE, wxColour(0xF4, 0x77, 0x21), wxColour(0xF4, 0x77, 0x21));
     SetMarginWidth(1, m_large || lexer == Lexer::None ? 0 : FromDIP(14));
     m_marginDigits = 0;
     updateLineMargin();
@@ -348,7 +355,9 @@ void EditorView::onCharAdded(wxStyledTextEvent& event)
 
 void EditorView::onMarginClick(wxStyledTextEvent& event)
 {
-    if (event.GetMargin() == 1) ToggleFold(LineFromPosition(event.GetPosition()));
+    const int line = LineFromPosition(event.GetPosition());
+    if (event.GetMargin() == 1) ToggleFold(line);
+    if (event.GetMargin() == 2) toggleBookmark(*this, line);
 }
 
 } // namespace zen

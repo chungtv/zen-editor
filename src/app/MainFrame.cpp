@@ -12,23 +12,14 @@
 #include <wx/msgdlg.h>
 #include <wx/numdlg.h>
 #include <wx/statusbr.h>
+#include <wx/toolbar.h>
 
+#include "app/Ids.h"
 #include "app/UiText.h"
+#include "editor/EditorCommands.h"
 
 namespace zen {
 namespace {
-
-enum : int {
-    ID_Reload = wxID_HIGHEST + 100, ID_SaveAll, ID_GoToLine, ID_Wrap, ID_Whitespace,
-    ID_SplitRight, ID_SplitDown, ID_SplitLeft, ID_SplitUp, ID_Unsplit, ID_Pin,
-    ID_CloseOthers, ID_CloseAll, ID_NextTab, ID_PrevTab, ID_CopyPath,
-    ID_OpenFolder, ID_CloseFolder, ID_Find, ID_Replace, ID_FindNext, ID_FindPrev,
-    ID_FindInFolder, ID_Tree, ID_Preview,
-    ID_Language = wxID_HIGHEST + 200,    // + language index
-    ID_Reopen = wxID_HIGHEST + 300,      // + format index
-    ID_SaveFormat = wxID_HIGHEST + 320,  // + format index
-    ID_Eol = wxID_HIGHEST + 340          // + Eol
-};
 
 const TextFormat kFormats[] = {
     {Encoding::Utf8, false}, {Encoding::Utf8, true}, {Encoding::Utf16Le, true},
@@ -95,6 +86,11 @@ MainFrame::MainFrame(const wxString& sessionDir)
     SetSize(FromDIP(wxSize(static_cast<int>(config->ReadLong("/window/width", 1000)),
                            static_cast<int>(config->ReadLong("/window/height", 680)))));
     m_wrap = config->ReadBool("/view/wrap", false);
+    m_whitespace = config->ReadBool("/view/whitespace", false);
+    m_eolMarks = config->ReadBool("/view/eol", false);
+    m_guides = config->ReadBool("/view/guides", true);
+    m_wrapSymbol = config->ReadBool("/view/wrapSymbol", false);
+    m_showToolbar = config->ReadBool("/view/toolbar", true);
     m_history.Load(*config);
 
     m_tabs = new wxAuiNotebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
@@ -111,7 +107,11 @@ MainFrame::MainFrame(const wxString& sessionDir)
 
     createPanels();
     buildMenus();
+    buildToolbar();
     bindCommands();
+    bindEditCommands();
+    // As in Notepad++: double click the free space of a tab bar for a new tab.
+    m_tabs->Bind(wxEVT_AUINOTEBOOK_BG_DCLICK, [this](wxAuiNotebookEvent&) { newFile(); });
 
     m_tabs->Bind(wxEVT_AUINOTEBOOK_PAGE_CHANGED, [this](wxAuiNotebookEvent& e) {
         refresh();
@@ -130,6 +130,8 @@ MainFrame::MainFrame(const wxString& sessionDir)
     Bind(wxEVT_CLOSE_WINDOW, &MainFrame::onClose, this);
     Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& e) {
         onSystemColours();
+        buildToolbar();
+        syncMenus();
         e.Skip();
     });
 
@@ -175,7 +177,7 @@ EditorView* MainFrame::addEditor()
     auto* editor = new EditorView(m_tabs, ++m_untitled);
     const wxString id = wxString::Format("%s-%u.bak", wxGetUTCTimeMillis().ToString(), ++m_nextBackup);
     editor->setBackupId(id.ToStdString());
-    editor->setWrap(m_wrap);
+    applyViewOptions(editor);
     editor->SetDropTarget(new DropTarget(this, editor));
     auto changed = [this, editor](wxStyledTextEvent& e) {
         const int page = pageOf(editor);
@@ -657,21 +659,27 @@ void MainFrame::buildMenus()
     edit->Append(wxID_COPY, U("Sao chép\tCtrl+C"));
     edit->Append(wxID_PASTE, U("Dán\tCtrl+V"));
     edit->Append(wxID_SELECTALL, U("Chọn tất cả\tCtrl+A"));
-    edit->AppendSeparator();
-    edit->Append(ID_GoToLine, U("Đi tới dòng...\tCtrl+L"));
-    edit->AppendSeparator();
-    edit->Append(ID_Find, U("Tìm...\tCtrl+F"));
-    edit->Append(ID_FindNext, U("Tìm tiếp\tCtrl+G"));
-    edit->Append(ID_FindPrev, U("Tìm ngược\tCtrl+Shift+G"));
-    edit->Append(ID_Replace, U("Thay thế...\tCtrl+Alt+F"));
-    edit->Append(ID_FindInFolder, U("Tìm trong thư mục\tCtrl+Shift+F"));
+    appendEditItems(edit);
+
+    auto* search = new wxMenu;
+    search->Append(ID_Find, U("Tìm...\tCtrl+F"));
+    search->Append(ID_FindNext, U("Tìm tiếp\tCtrl+G"));
+    search->Append(ID_FindPrev, U("Tìm ngược\tCtrl+Shift+G"));
+    search->Append(ID_Replace, U("Thay thế...\tCtrl+Alt+F"));
+    search->Append(ID_FindInFolder, U("Tìm trong thư mục\tCtrl+Shift+F"));
+
+    search->Append(ID_GoToLine, U("Đi tới dòng...\tCtrl+L"));
+    search->AppendSeparator();
+    search->Append(ID_Bookmark, U("Đánh dấu / bỏ dấu dòng\tCtrl+F2"));
+    search->Append(ID_NextBookmark, U("Dấu kế tiếp\tF2"));
+    search->Append(ID_PrevBookmark, U("Dấu trước\tShift+F2"));
+    search->Append(ID_ClearBookmarks, U("Xóa hết dấu"));
 
     auto* view = new wxMenu;
     view->AppendCheckItem(ID_Tree, U("Cây thư mục\tCtrl+B"));
     view->AppendCheckItem(ID_Preview, U("Xem trước Markdown, LaTeX\tCtrl+Shift+V"));
     view->AppendSeparator();
-    view->AppendCheckItem(ID_Wrap, U("Ngắt dòng tự động"));
-    view->AppendCheckItem(ID_Whitespace, U("Hiện khoảng trắng"));
+    appendViewItems(view);
     view->AppendSeparator();
     view->Append(wxID_ZOOM_IN, U("Phóng to\tCtrl++"));
     view->Append(wxID_ZOOM_OUT, U("Thu nhỏ\tCtrl+-"));
@@ -693,6 +701,7 @@ void MainFrame::buildMenus()
     auto* bar = new wxMenuBar;
     bar->Append(file, U("Tệp"));
     bar->Append(edit, U("Sửa"));
+    bar->Append(search, U("Tìm"));
     bar->Append(view, U("Xem"));
     bar->Append(languageMenu(), U("Ngôn ngữ"));
     bar->Append(encoding, U("Mã hóa"));
@@ -736,13 +745,6 @@ void MainFrame::bindCommands()
     }, ID_Pin);
     on(ID_NextTab, [this] { m_tabs->AdvanceSelection(true); });
     on(ID_PrevTab, [this] { m_tabs->AdvanceSelection(false); });
-    edit(ID_CopyPath, [](EditorView* e) {
-        if (wxTheClipboard->Open()) {
-            wxTheClipboard->SetData(new wxTextDataObject(e->path()));
-            wxTheClipboard->Close();
-        }
-    });
-
     auto clipboard = [this](int id, void (*action)(EditorView*)) {
         Bind(wxEVT_MENU, [this, id, action](wxCommandEvent&) {
             if (routeEditCommand(id)) return;
@@ -779,15 +781,6 @@ void MainFrame::bindCommands()
     Bind(wxEVT_MENU, [this](wxCommandEvent& event) { showPreview(event.IsChecked()); }, ID_Preview);
     edit(ID_GoToLine, [this](EditorView*) { goToLine(); });
 
-    Bind(wxEVT_MENU, [this](wxCommandEvent& event) {
-        m_wrap = event.IsChecked();
-        for (std::size_t i = 0; i < m_tabs->GetPageCount(); ++i) editorAt(i)->setWrap(m_wrap);
-    }, ID_Wrap);
-    Bind(wxEVT_MENU, [this](wxCommandEvent& event) {
-        for (std::size_t i = 0; i < m_tabs->GetPageCount(); ++i)
-            editorAt(i)->SetViewWhiteSpace(event.IsChecked() ? wxSTC_WS_VISIBLEALWAYS
-                                                             : wxSTC_WS_INVISIBLE);
-    }, ID_Whitespace);
     edit(wxID_ZOOM_IN, [](EditorView* e) { e->ZoomIn(); });
     edit(wxID_ZOOM_OUT, [](EditorView* e) { e->ZoomOut(); });
     edit(wxID_ZOOM_100, [](EditorView* e) { e->SetZoom(0); });
@@ -826,6 +819,19 @@ void MainFrame::syncMenus()
         if (kFormats[i] == editor->format()) bar->Check(ID_SaveFormat + i, true);
     bar->Check(ID_Eol + static_cast<int>(editor->eol()), true);
     bar->Check(ID_Wrap, m_wrap);
+    bar->Check(ID_Whitespace, m_whitespace);
+    bar->Check(ID_ShowEol, m_eolMarks);
+    bar->Check(ID_Guides, m_guides);
+    bar->Check(ID_WrapSymbol, m_wrapSymbol);
+    bar->Check(ID_Toolbar, m_showToolbar);
+    bar->Check(ID_ReadOnly, editor->GetReadOnly());
+    bar->Check(ID_FullScreen, IsFullScreen());
+    if (wxToolBar* tools = GetToolBar()) {
+        tools->ToggleTool(ID_Wrap, m_wrap);
+        tools->ToggleTool(ID_Whitespace, m_whitespace);
+        tools->ToggleTool(ID_Tree, m_manager.GetPane("tree").IsShown());
+        tools->ToggleTool(ID_Preview, previewShown());
+    }
     bar->Check(ID_Tree, m_manager.GetPane("tree").IsShown());
     bar->Check(ID_Preview, previewShown());
     bar->Check(ID_Pin, m_tabs->GetPageKind(m_tabs->GetSelection()) == wxAuiTabKind::Pinned);
@@ -847,7 +853,7 @@ void MainFrame::refreshStatus()
     EditorView* editor = current();
     if (!editor) return;
     wxString message = editor->path();
-    if (editor->isBinary()) message = U("[Chỉ đọc] ") + message;
+    if (editor->GetReadOnly()) message = U("[Chỉ đọc] ") + message;
     if (editor->isLarge()) message = U("[File lớn: tắt tô màu] ") + message;
     const int pos = editor->GetCurrentPos();
     SetStatusText(message, FieldMessage);
@@ -918,6 +924,11 @@ void MainFrame::onClose(wxCloseEvent& event)
         config->Write("/window/height", static_cast<long>(size.y));
     }
     config->Write("/view/wrap", m_wrap);
+    config->Write("/view/whitespace", m_whitespace);
+    config->Write("/view/eol", m_eolMarks);
+    config->Write("/view/guides", m_guides);
+    config->Write("/view/wrapSymbol", m_wrapSymbol);
+    config->Write("/view/toolbar", m_showToolbar);
     m_history.Save(*config);
     config->Flush();
     event.Skip();
