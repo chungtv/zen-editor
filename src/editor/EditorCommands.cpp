@@ -7,9 +7,28 @@
 #include <vector>
 
 #include <wx/wxcrt.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace zen {
 namespace {
+
+// Case of one character. The C runtime on Windows only knows ASCII unless the
+// locale is changed, so ask the system there (needed for Vietnamese).
+struct CharCase {
+#ifdef _WIN32
+    static wchar_t upper(wchar_t c) { CharUpperBuffW(&c, 1); return c; }
+    static wchar_t lower(wchar_t c) { CharLowerBuffW(&c, 1); return c; }
+    static bool isLower(wchar_t c) { return IsCharLowerW(c) != 0; }
+    static bool isWord(wchar_t c) { return IsCharAlphaNumericW(c) != 0; }
+#else
+    static wchar_t upper(wchar_t c) { return static_cast<wchar_t>(wxToupper(c)); }
+    static wchar_t lower(wchar_t c) { return static_cast<wchar_t>(wxTolower(c)); }
+    static bool isLower(wchar_t c) { return wxIslower(c) != 0; }
+    static bool isWord(wchar_t c) { return wxIsalnum(c) != 0; }
+#endif
+};
 
 std::string rangeText(wxStyledTextCtrl& e, int from, int to)
 {
@@ -187,25 +206,32 @@ bool toggleComment(wxStyledTextCtrl& e, const Language& language)
 
 void changeCase(wxStyledTextCtrl& e, CaseCommand command)
 {
-    if (command == CaseCommand::Upper) { e.UpperCase(); return; }
-    if (command == CaseCommand::Lower) { e.LowerCase(); return; }
+    // Each selection, last one first so that the others do not move.
+    std::vector<std::pair<int, int>> ranges;
+    for (int i = 0; i < e.GetSelections(); ++i)
+        ranges.emplace_back(e.GetSelectionNStart(i), e.GetSelectionNEnd(i));
+    std::sort(ranges.rbegin(), ranges.rend());
 
-    const int start = e.GetSelectionStart(), end = e.GetSelectionEnd();
-    if (start == end) return;
-    const std::string bytes = rangeText(e, start, end);
-    const wxString text = wxString::FromUTF8(bytes.data(), bytes.size());
-    if (text.empty()) return; // not valid UTF-8
+    e.BeginUndoAction();
+    for (const auto& [start, end] : ranges) {
+        if (start == end) continue;
+        const std::string bytes = rangeText(e, start, end);
+        std::wstring text = wxString::FromUTF8(bytes.data(), bytes.size()).ToStdWstring();
+        if (text.empty()) continue; // not valid UTF-8
 
-    wxString out;
-    bool inWord = false;
-    for (const wxUniChar c : text) {
-        const bool upper = command == CaseCommand::Title ? !inWord : wxIslower(c) != 0;
-        out += upper ? wxUniChar(wxToupper(c)) : wxUniChar(wxTolower(c));
-        inWord = wxIsalnum(c) || c == '\'';
+        bool inWord = false;
+        for (wchar_t& c : text) {
+            bool upper = command == CaseCommand::Upper;
+            if (command == CaseCommand::Title) upper = !inWord;
+            if (command == CaseCommand::Invert) upper = CharCase::isLower(c);
+            inWord = CharCase::isWord(c) || c == L'\'';
+            c = upper ? CharCase::upper(c) : CharCase::lower(c);
+        }
+        const auto utf8 = wxString(text).utf8_str();
+        replaceRange(e, start, end, std::string(utf8.data(), utf8.length()));
+        if (ranges.size() == 1) e.SetSelection(start, start + static_cast<int>(utf8.length()));
     }
-    const auto utf8 = out.utf8_str();
-    replaceRange(e, start, end, std::string(utf8.data(), utf8.length()));
-    e.SetSelection(start, start + static_cast<int>(utf8.length()));
+    e.EndUndoAction();
 }
 
 void joinLines(wxStyledTextCtrl& e)
