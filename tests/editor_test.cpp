@@ -151,7 +151,7 @@ TEST_CASE("session brings back tabs, splits, pins and unsaved text")
     // A never saved tab with text.
     first->tabs().SetSelection(0);
     first->openFile(wxString::FromUTF8((f.dir / "ghost.md").string().c_str()));
-    first->editorAt(3)->AppendText("# nháp");
+    first->editorAt(3)->AppendText(wxString::FromUTF8("# nháp"));
     REQUIRE(first->saveSession());
     const std::size_t panes = first->tabs().GetPagePosition(1).tabCtrl !=
                               first->tabs().GetPagePosition(0).tabCtrl;
