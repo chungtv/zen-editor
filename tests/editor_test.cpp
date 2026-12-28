@@ -10,6 +10,7 @@
 #include "editor/EditorView.h"
 #include "editor/Theme.h"
 #include "preview/CsvPreview.h"
+#include "preview/PdfView.h"
 #include "search/TextSearch.h"
 
 using namespace zen;
@@ -50,6 +51,28 @@ const Sample kSamples[] = {
     {"a.tex", "latex", "\\section{A} % c\n"},
     {"a.diff", "diff", "--- a\n+++ b\n@@ -1 +1 @@\n-a\n+b\n"},
 };
+
+// A minimal PDF with the given number of empty pages.
+std::string samplePdf(int pages)
+{
+    std::string kids;
+    for (int i = 0; i < pages; ++i) kids += std::to_string(3 + i) + " 0 R ";
+    std::vector<std::string> objects = {"<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [" + kids + "] /Count " + std::to_string(pages) + " >>"};
+    for (int i = 0; i < pages; ++i)
+        objects.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>");
+    std::string pdf = "%PDF-1.4\n", table;
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        char entry[32];
+        std::snprintf(entry, sizeof entry, "%010zu 00000 n \n", pdf.size());
+        table += entry;
+        pdf += std::to_string(i + 1) + " 0 obj\n" + objects[i] + "\nendobj\n";
+    }
+    const std::size_t start = pdf.size();
+    const std::string size = std::to_string(objects.size() + 1);
+    return pdf + "xref\n0 " + size + "\n0000000000 65535 f \n" + table + "trailer\n<< /Size " + size +
+           " /Root 1 0 R >>\nstartxref\n" + std::to_string(start) + "\n%%EOF\n";
+}
 
 struct Fixture {
     fs::path dir = fs::temp_directory_path() / "zeneditor-editor-test";
@@ -386,4 +409,33 @@ TEST_CASE("a csv tab is previewed as a table that follows the text")
     CHECK(table->shownRows() == 3);
     CHECK(table->cell(2, 2) == "y");
     frame->Destroy();
+}
+
+TEST_CASE("a pdf is shown read only, can be copied and is never rewritten")
+{
+    Fixture f;
+    const std::string bytes = samplePdf(3);
+    const wxString path = f.write("t.pdf", bytes);
+    wxString error;
+    REQUIRE(f.editor->load(path, error));
+    REQUIRE(f.editor->pdf());
+    CHECK(f.editor->GetReadOnly());
+    CHECK(f.editor->GetLength() == 0);
+    CHECK_FALSE(f.editor->isModified());
+#ifdef __APPLE__
+    CHECK(f.editor->pdf()->pageCount() == 3);
+#endif
+    f.editor->setFormat({Encoding::Utf8, true}); // ignored: nothing to re-encode
+    CHECK_FALSE(f.editor->isModified());
+    REQUIRE(f.editor->save(path, error));
+    CHECK(f.read("t.pdf") == bytes);
+    const wxString copy = wxString::FromUTF8((f.dir / "copy.pdf").string().c_str());
+    REQUIRE(f.editor->save(copy, error));
+    CHECK(f.read("copy.pdf") == bytes);
+    CHECK(f.editor->path() == copy);
+
+    // The same tab goes back to being an editor for a text file.
+    REQUIRE(f.editor->load(f.write("t.txt", "a\n"), error));
+    CHECK_FALSE(f.editor->pdf());
+    CHECK_FALSE(f.editor->GetReadOnly());
 }

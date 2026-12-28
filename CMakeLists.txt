@@ -42,6 +42,13 @@ endif()
 add_library(zenview STATIC src/editor/EditorView.cpp src/editor/Theme.cpp
   src/editor/EditorCommands.cpp)
 target_link_libraries(zenview PUBLIC zencore wx::stc wx::core wx::base)
+if(APPLE)
+  target_sources(zenview PRIVATE src/preview/PdfView_mac.mm)
+  target_link_libraries(zenview PUBLIC "-framework PDFKit")
+else()
+  target_sources(zenview PRIVATE src/preview/PdfView.cpp)
+  target_link_libraries(zenview PUBLIC wx::webview)
+endif()
 
 add_library(zenapp STATIC
   src/app/MainFrame.cpp

@@ -1,5 +1,6 @@
 #include "document/FileIO.h"
 
+#include <cctype>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -55,6 +56,41 @@ FileStamp stampOf(const fs::path& path)
     s.mtime = time.time_since_epoch().count();
     s.exists = true;
     return s;
+}
+
+bool isPdfFile(const fs::path& path)
+{
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec)) return false;
+    std::FILE* f = openFile(path, "rb");
+    if (!f) return false;
+    char head[5] = {};
+    const bool pdf = std::fread(head, 1, sizeof head, f) == sizeof head && std::memcmp(head, "%PDF-", 5) == 0;
+    std::fclose(f);
+    return pdf;
+}
+
+std::string fileUrl(const std::string& path)
+{
+    std::string rest = path;
+    // A drive or share path: only there is '\\' a separator rather than part of a name.
+    if (rest.starts_with("\\\\") || (rest.size() > 1 && rest[1] == ':'))
+        for (char& c : rest)
+            if (c == '\\') c = '/';
+    std::string url = "file://";
+    if (rest.starts_with("//")) rest.erase(0, 2);       // \\server\share
+    else if (!rest.starts_with("/")) url += '/';        // C:/...
+    const char* const hex = "0123456789ABCDEF";
+    for (unsigned char c : rest) {
+        if ((c < 128 && std::isalnum(c)) || (c && std::strchr("/:-._~", c))) {
+            url += static_cast<char>(c);
+        } else {
+            url += '%';
+            url += hex[c >> 4];
+            url += hex[c & 15];
+        }
+    }
+    return url;
 }
 
 std::string readFile(const fs::path& path, std::string& bytes)

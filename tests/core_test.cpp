@@ -385,3 +385,19 @@ TEST_CASE("csv: the separator is detected")
     CHECK(std::string(zen::detectLanguage("data.CSV", "").id) == "csv");
     CHECK(std::string(zen::detectLanguage("data.tsv", "").id) == "csv");
 }
+
+TEST_CASE("pdf files are recognised by how they start, and get a file address")
+{
+    const auto file = std::filesystem::temp_directory_path() / "zeneditor-core-test.bin";
+    REQUIRE(zen::writeFile(file, "%PDF-1.7\n").empty());
+    CHECK(zen::isPdfFile(file));
+    REQUIRE(zen::writeFile(file, "%PDF").empty());
+    CHECK_FALSE(zen::isPdfFile(file));
+    std::filesystem::remove(file);
+    CHECK_FALSE(zen::isPdfFile(file));
+
+    CHECK(zen::fileUrl("C:\\T\xC3\xA0i li\xE1\xBB\x87u\\a#1.pdf") ==
+          "file:///C:/T%C3%A0i%20li%E1%BB%87u/a%231.pdf");
+    CHECK(zen::fileUrl("\\\\server\\share\\50%.pdf") == "file://server/share/50%25.pdf");
+    CHECK(zen::fileUrl("/tmp/a b?.pdf") == "file:///tmp/a%20b%3F.pdf");
+}

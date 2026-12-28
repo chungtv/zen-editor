@@ -1,4 +1,5 @@
 #include "app/MainFrame.h"
+#include "preview/PdfView.h"
 
 #include <wx/clipbrd.h>
 #include <wx/aui/serializer.h>
@@ -249,7 +250,7 @@ void MainFrame::openFile(const wxString& rawPath)
             return;
         }
         m_history.AddFileToHistory(path);
-        if (editor->isBinary())
+        if (editor->isBinary() && !editor->pdf())
             wxMessageBox(U("File này không phải văn bản thuần nên chỉ mở để xem."), "ZenEditor",
                          wxOK | wxICON_INFORMATION, this);
     } else {
@@ -774,10 +775,17 @@ void MainFrame::bindCommands()
         if (dialog.ShowModal() == wxID_OK) openFolder(dialog.GetPath());
     });
     on(ID_CloseFolder, [this] { closeFolder(); });
-    on(ID_Find, [this] { openFind(false); });
-    on(ID_Replace, [this] { openFind(true); });
-    on(ID_FindNext, [this] { m_find->next(true); });
-    on(ID_FindPrev, [this] { m_find->next(false); });
+    // There is no text to search in a PDF tab.
+    auto find = [this, on](int id, auto action) {
+        on(id, [this, action] {
+            if (current() && current()->pdf()) SetStatusText(U("Chưa tìm được trong file PDF."), 0);
+            else action();
+        });
+    };
+    find(ID_Find, [this] { openFind(false); });
+    find(ID_Replace, [this] { openFind(true); });
+    find(ID_FindNext, [this] { m_find->next(true); });
+    find(ID_FindPrev, [this] { m_find->next(false); });
     on(ID_FindInFolder, [this] { startFolderSearch(); });
     Bind(wxEVT_MENU, [this](wxCommandEvent& event) {
         if (event.IsChecked() && folder().empty()) {
@@ -792,9 +800,15 @@ void MainFrame::bindCommands()
     Bind(wxEVT_MENU, [this](wxCommandEvent& event) { showPreview(event.IsChecked()); }, ID_Preview);
     edit(ID_GoToLine, [this](EditorView*) { goToLine(); });
 
-    on(wxID_ZOOM_IN, [this] { setZoom(m_zoom + 1); });
-    on(wxID_ZOOM_OUT, [this] { setZoom(m_zoom - 1); });
-    on(wxID_ZOOM_100, [this] { setZoom(0); });
+    // On a PDF tab the zoom keys act on the pages, not on the editor font.
+    auto zoom = [this](int step) {
+        EditorView* e = current();
+        if (e && e->pdf()) e->pdf()->zoom(step);
+        else setZoom(step == 0 ? 0 : m_zoom + step);
+    };
+    on(wxID_ZOOM_IN, [zoom] { zoom(1); });
+    on(wxID_ZOOM_OUT, [zoom] { zoom(-1); });
+    on(wxID_ZOOM_100, [zoom] { zoom(0); });
     on(wxID_PREFERENCES, [this] { showSettings(); });
 
     for (std::size_t i = 0; i < languages().size(); ++i)
@@ -865,6 +879,15 @@ void MainFrame::refreshStatus()
 {
     EditorView* editor = current();
     if (!editor) return;
+    if (PdfView* pdf = editor->pdf()) {
+        const int pages = pdf->pageCount();
+        SetStatusText(editor->path(), FieldMessage);
+        SetStatusText(pages ? wxString::Format(U("%d trang"), pages) : wxString(), FieldPosition);
+        SetStatusText("PDF", FieldLanguage);
+        SetStatusText(wxString(), FieldEncoding);
+        SetStatusText(wxString(), FieldEol);
+        return;
+    }
     wxString message = editor->path();
     if (editor->GetReadOnly()) message = U("[Chỉ đọc] ") + message;
     if (editor->isLarge()) message = U("[File lớn: tắt tô màu] ") + message;
@@ -880,6 +903,10 @@ void MainFrame::refreshStatus()
 void MainFrame::onStatusClick(wxMouseEvent& event)
 {
     std::unique_ptr<wxMenu> menu;
+    if (current() && current()->pdf()) {
+        event.Skip();
+        return;
+    }
     for (int field = FieldPosition; field < FieldCount; ++field) {
         wxRect rect;
         if (!GetStatusBar()->GetFieldRect(field, rect) || !rect.Contains(event.GetPosition()))

@@ -17,6 +17,7 @@
 #include "app/Updater.h"
 #include "preview/CsvPreview.h"
 #include "preview/MarkdownPreview.h"
+#include "preview/PdfView.h"
 #include "workspace/FolderTree.h"
 
 namespace fs = std::filesystem;
@@ -336,6 +337,11 @@ bool MainFrame::routeEditCommand(int id)
         if (w != m_preview || !m_preview) continue;
         if (id == wxID_COPY) m_preview->view()->Copy();
         if (id == wxID_SELECTALL) m_preview->view()->SelectAll();
+        return true;
+    }
+    if (EditorView* editor = current(); editor && editor->pdf()) {
+        if (id == wxID_COPY) editor->pdf()->copy();
+        if (id == wxID_SELECTALL) editor->pdf()->selectAll();
         return true;
     }
     return false;

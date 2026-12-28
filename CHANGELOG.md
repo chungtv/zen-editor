@@ -2,6 +2,10 @@
 
 Phần của phiên bản đang phát hành được hiện trong hộp thoại cập nhật của app.
 
+## Chưa phát hành
+- Xem file PDF ngay trong tab (chỉ xem). macOS: cuộn, phóng to, chọn và chép chữ. Windows: dùng
+  trình xem PDF của Edge.
+
 ## 0.3.0
 - Xem file CSV, TSV dạng bảng (Ctrl+Shift+V): tự nhận ký tự phân cách, chọn dòng để nhảy tới
   dòng đó trong file.

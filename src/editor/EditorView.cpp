@@ -8,6 +8,7 @@
 
 #include "editor/EditorCommands.h"
 #include "editor/Theme.h"
+#include "preview/PdfView.h"
 
 namespace zen {
 namespace {
@@ -95,6 +96,39 @@ EditorView::EditorView(wxWindow* parent, int untitledNumber)
     Bind(wxEVT_STC_MODIFIED, &EditorView::onModified, this);
     Bind(wxEVT_STC_CHARADDED, &EditorView::onCharAdded, this);
     Bind(wxEVT_STC_MARGINCLICK, &EditorView::onMarginClick, this);
+    Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+        if (m_pdf) m_pdf->SetSize(GetClientSize());
+        event.Skip();
+    });
+}
+
+void EditorView::SetFocus()
+{
+    if (m_pdf) m_pdf->SetFocus();
+    else wxStyledTextCtrl::SetFocus();
+}
+
+bool EditorView::loadPdf(const wxString& path, wxString& error)
+{
+    PdfView* view = m_pdf ? m_pdf : new PdfView(this);
+    const FileStamp stamp = stampOf(toPath(path));
+    if (!view->load(path)) {
+        if (!m_pdf) view->Destroy();
+        error = wxString::FromUTF8("File PDF bị hỏng hoặc không đọc được.");
+        return false;
+    }
+    m_pdf = view;
+    m_pdf->SetSize(GetClientSize());
+    m_path = path;
+    m_format = {};
+    m_binary = true; // never written back from the editor
+    m_stamp = stamp;
+    m_noticed = stamp;
+    m_formatChanged = false;
+    setText({}, false);
+    setLanguage(plainText());
+    SetReadOnly(true);
+    return true;
 }
 
 wxString EditorView::name() const
@@ -111,6 +145,7 @@ wxString EditorView::tabTitle() const
 bool EditorView::load(const wxString& path, wxString& error, const Encoding* forced)
 {
     const auto file = toPath(path);
+    if (isPdfFile(file)) return loadPdf(path, error);
     const FileStamp stamp = stampOf(file);
     std::string bytes;
     if (const std::string message = readFile(file, bytes); !message.empty()) {
@@ -135,6 +170,10 @@ bool EditorView::load(const wxString& path, wxString& error, const Encoding* for
         text = converted;
     }
 
+    if (m_pdf) {
+        m_pdf->Destroy();
+        m_pdf = nullptr;
+    }
     m_path = path;
     m_format = found.format;
     m_binary = found.binary || lossy;
@@ -242,6 +281,21 @@ void EditorView::onModified(wxStyledTextEvent& event)
 
 bool EditorView::save(const wxString& path, wxString& error)
 {
+    if (m_pdf) {
+        // "Save as" of a PDF copies the file.
+        const auto from = toPath(m_path), to = toPath(path);
+        std::error_code ec;
+        if (std::filesystem::equivalent(from, to, ec)) return true;
+        std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) {
+            error = wxString::FromUTF8("Không chép được file PDF.");
+            return false;
+        }
+        m_path = path;
+        m_stamp = stampOf(to);
+        m_noticed = m_stamp;
+        return true;
+    }
     std::size_t badLine = 0;
     const auto bytes = encode(textView(), m_format, &badLine);
     if (!bytes) {
@@ -291,7 +345,7 @@ bool EditorView::noticeDiskChange()
 
 void EditorView::setFormat(TextFormat format)
 {
-    if (format == m_format) return;
+    if (m_pdf || format == m_format) return;
     m_format = format;
     m_formatChanged = true;
     ++m_revision;

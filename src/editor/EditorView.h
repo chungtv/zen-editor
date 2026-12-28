@@ -11,6 +11,8 @@
 
 namespace zen {
 
+class PdfView;
+
 std::filesystem::path toPath(const wxString& path);
 
 class EditorView : public wxStyledTextCtrl {
@@ -33,6 +35,9 @@ public:
     bool isPristine() const { return m_path.empty() && !isModified() && GetLength() == 0; }
     bool isLarge() const { return m_large; }
     bool isBinary() const { return m_binary; }
+    // Set while the tab shows a PDF: the view covers the (empty, read-only) editor.
+    PdfView* pdf() const { return m_pdf; }
+    void SetFocus() override;
     bool changedOnDisk() const;
     // True once for every new version (or removal) of the file made elsewhere.
     bool noticeDiskChange();
@@ -64,6 +69,7 @@ public:
     void applyPrefs(); // font and tab settings changed
 
 private:
+    bool loadPdf(const wxString& path, wxString& error);
     void setText(std::string_view utf8, bool large);
     void detectIndentation(std::string_view text);
     void updateLineMargin();
@@ -86,6 +92,7 @@ private:
     int m_marginDigits = 0;
     std::string m_backupId;
     unsigned m_revision = 0;
+    PdfView* m_pdf = nullptr;
 };
 
 } // namespace zen

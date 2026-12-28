@@ -2,6 +2,11 @@
 
 Trình xem và sửa file nhẹ cho macOS và Windows (C++, wxWidgets 3.4, Scintilla).
 
+## Xem PDF
+File PDF mở thành tab chỉ xem, dùng thành phần có sẵn của hệ điều hành (PDFKit trên macOS, trình
+xem của Edge WebView2 trên Windows) nên không làm bộ cài nặng thêm. Trên macOS chưa tìm được chữ
+trong PDF.
+
 ## Cài trên macOS (Apple Silicon)
 Mở `ZenEditor-<version>-arm64.dmg`, kéo ZenEditor vào Applications. App chưa ký số: lần đầu
 macOS sẽ chặn, vào **System Settings > Privacy & Security** và chọn **Open Anyway**.
