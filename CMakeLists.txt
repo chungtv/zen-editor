@@ -31,6 +31,7 @@ add_library(zencore STATIC
   src/search/FolderSearch.cpp
   src/preview/MarkdownRender.cpp
   src/preview/LatexRender.cpp
+  src/preview/CsvTable.cpp
   src/update/Release.cpp)
 target_link_libraries(zencore PRIVATE md4c)
 target_include_directories(zencore PUBLIC src)
@@ -51,11 +52,15 @@ add_library(zenapp STATIC
   src/app/Updater.cpp
   src/app/Install.cpp
   src/preview/MarkdownPreview.cpp
+  src/preview/CsvPreview.cpp
   src/search/FindBar.cpp
   src/search/TextSearch.cpp
   src/workspace/FolderTree.cpp)
 target_compile_definitions(zenapp PRIVATE ZENEDITOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(zenapp PUBLIC zenview wx::aui wx::webview wx::net)
+if(APPLE)
+  target_sources(zenapp PRIVATE src/preview/CsvColumns_mac.mm)
+endif()
 if(WIN32)
   target_sources(zenapp PRIVATE src/app/Forward_win.cpp)
 endif()

@@ -9,11 +9,13 @@
 #include <wx/filename.h>
 #include <wx/msgdlg.h>
 #include <wx/settings.h>
+#include <wx/sizer.h>
 #include <wx/textctrl.h>
 #include <wx/webview.h>
 
 #include "app/UiText.h"
 #include "app/Updater.h"
+#include "preview/CsvPreview.h"
 #include "preview/MarkdownPreview.h"
 #include "workspace/FolderTree.h"
 
@@ -23,6 +25,8 @@ namespace zen {
 namespace {
 
 constexpr int kLargestPreview = 2 * 1024 * 1024;
+// A table only reads what is on screen, so it takes much larger files.
+constexpr int kLargestTable = static_cast<int>(EditorView::kLargeFile);
 
 bool isDark() { return wxSystemSettings::GetAppearance().IsDark(); }
 
@@ -204,34 +208,59 @@ void MainFrame::openResult(int row)
 
 bool MainFrame::previewShown()
 {
-    return m_preview && m_manager.GetPane(m_preview).IsShown();
+    return m_previewPane && m_manager.GetPane(m_previewPane).IsShown();
 }
 
 void MainFrame::showPreview(bool show)
 {
-#ifdef __WXMSW__
-    if (show && !m_preview && !wxWebView::IsBackendAvailable(wxWebViewBackendEdge)) {
-        wxMessageBox(U("Cần cài Microsoft Edge WebView2 Runtime để xem trước."), "ZenEditor",
-                     wxOK | wxICON_INFORMATION, this);
-        syncMenus();
-        return;
-    }
-#endif
-    if (show && !m_preview) {
-        // Created on first use: the web view is by far the heaviest part.
-        m_preview = new MarkdownPreview(this, isDark());
+    if (show && !m_previewPane) {
+        m_previewPane = new wxPanel(this);
+        m_previewPane->SetSizer(new wxBoxSizer(wxVERTICAL));
         const int width = std::max(FromDIP(300), GetClientSize().x * 2 / 5);
-        m_manager.AddPane(m_preview, wxAuiPaneInfo().Name("preview").Right().Layer(0)
-                                         .Caption(U("Xem trước")).BestSize(width, -1)
-                                         .MinSize(FromDIP(wxSize(220, -1))).CloseButton()
-                                         .Floatable(false).Movable(false));
+        m_manager.AddPane(m_previewPane, wxAuiPaneInfo().Name("preview").Right().Layer(0)
+                                             .Caption(U("Xem trước")).BestSize(width, -1)
+                                             .MinSize(FromDIP(wxSize(220, -1))).CloseButton()
+                                             .Floatable(false).Movable(false));
     }
-    if (m_preview) {
-        m_manager.GetPane(m_preview).Show(show);
+    if (m_previewPane) {
+        m_manager.GetPane(m_previewPane).Show(show);
         m_manager.Update();
     }
     if (show) updatePreview();
     syncMenus();
+}
+
+// Created on first use: the web view is by far the heaviest part of the app.
+bool MainFrame::createMarkdownPreview()
+{
+    if (m_preview) return true;
+#ifdef __WXMSW__
+    if (!wxWebView::IsBackendAvailable(wxWebViewBackendEdge)) return false;
+#endif
+    m_preview = new MarkdownPreview(m_previewPane, isDark());
+    m_preview->Hide();
+    m_previewPane->GetSizer()->Add(m_preview, 1, wxEXPAND);
+    return true;
+}
+
+void MainFrame::showInPane(wxWindow* view)
+{
+    bool changed = false;
+    for (wxWindow* child : m_previewPane->GetChildren()) {
+        if (child->IsShown() == (child == view)) continue;
+        child->Show(child == view);
+        changed = true;
+    }
+    if (changed) m_previewPane->Layout();
+}
+
+void MainFrame::showLine(int line)
+{
+    EditorView* editor = current();
+    if (!editor) return;
+    editor->EnsureVisibleEnforcePolicy(line);
+    editor->GotoLine(line);
+    editor->VerticalCentreCaret();
 }
 
 void MainFrame::updatePreview()
@@ -239,9 +268,26 @@ void MainFrame::updatePreview()
     EditorView* editor = current();
     if (!editor || !previewShown()) return;
     const std::string_view language = editor->language().id;
-    if (language != "markdown" && language != "latex") {
-        m_preview->showNotice(U("Chỉ xem trước được Markdown và LaTeX."));
-    } else if (editor->GetLength() > kLargestPreview) {
+    const bool table = language == "csv";
+    if (table && editor->GetLength() <= kLargestTable) {
+        if (!m_csv) {
+            m_csv = new CsvPreview(m_previewPane);
+            m_csv->onPickLine = [this](int line) { showLine(line); };
+            m_previewPane->GetSizer()->Add(m_csv, 1, wxEXPAND);
+        }
+        showInPane(m_csv);
+        m_csv->show(editor->textView());
+        return;
+    }
+    if (!createMarkdownPreview()) {
+        showInPane(nullptr);
+        SetStatusText(U("Cần cài Microsoft Edge WebView2 Runtime để xem trước."), 0);
+        return;
+    }
+    showInPane(m_preview);
+    if (!table && language != "markdown" && language != "latex") {
+        m_preview->showNotice(U("Chỉ xem trước được Markdown, LaTeX và CSV."));
+    } else if (table || editor->GetLength() > kLargestPreview) {
         m_preview->showNotice(U("File quá lớn để xem trước."));
     } else {
         const fs::path dir = editor->path().empty() ? fs::path() : toPath(editor->path()).parent_path();
@@ -254,7 +300,7 @@ void MainFrame::updatePreview()
 void MainFrame::syncPreviewScroll()
 {
     EditorView* editor = current();
-    if (!editor || !previewShown()) return;
+    if (!editor || !previewShown() || !m_preview || !m_preview->IsShown()) return;
     const int range = editor->GetLineCount() - editor->LinesOnScreen();
     const int first = editor->DocLineFromVisible(editor->GetFirstVisibleLine());
     m_preview->scrollTo(range > 0 ? std::clamp(static_cast<double>(first) / range, 0.0, 1.0) : 0.0);
@@ -265,12 +311,9 @@ void MainFrame::onSystemColours()
     for (std::size_t i = 0; i < m_tabs->GetPageCount(); ++i) editorAt(i)->refreshTheme();
     if (!m_preview || m_preview->dark() == isDark()) return;
     // The page's colours are fixed when it is built, so build it again.
-    const bool shown = previewShown();
-    m_manager.DetachPane(m_preview);
     m_preview->Destroy();
     m_preview = nullptr;
-    if (shown) showPreview(true);
-    else m_manager.Update();
+    updatePreview();
 }
 
 bool MainFrame::routeEditCommand(int id)
@@ -285,8 +328,12 @@ bool MainFrame::routeEditCommand(int id)
         if (id == wxID_SELECTALL) text->SelectAll();
         return true;
     }
-    for (wxWindow* w = focus; w && m_preview; w = w->GetParent()) {
-        if (w != m_preview) continue;
+    for (wxWindow* w = focus; w; w = w->GetParent()) {
+        if (w == m_csv && m_csv) {
+            if (id == wxID_COPY) m_csv->copySelection();
+            return true;
+        }
+        if (w != m_preview || !m_preview) continue;
         if (id == wxID_COPY) m_preview->view()->Copy();
         if (id == wxID_SELECTALL) m_preview->view()->SelectAll();
         return true;

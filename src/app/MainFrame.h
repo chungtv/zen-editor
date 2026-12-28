@@ -20,6 +20,7 @@ namespace zen {
 
 class FolderTree;
 class MarkdownPreview;
+class CsvPreview;
 class Updater;
 
 class MainFrame : public wxFrame {
@@ -52,6 +53,7 @@ public:
     void searchFolderFor(const SearchOptions& options); // runs in the background
     void showPreview(bool show);
     bool previewShown();
+    CsvPreview* csvPreview() { return m_csv; } // null until a CSV was previewed
     FindBar& findBar() { return *m_find; }
     void openFind(bool replace);
 
@@ -84,6 +86,9 @@ private:
     void openResult(int row);
     void stopSearch();
     void updatePreview();
+    void showInPane(wxWindow* view);
+    bool createMarkdownPreview(); // false if the system has no web view
+    void showLine(int line);
     void syncPreviewScroll();
     void onSystemColours();
     // Sends Cut/Copy/... to a focused text field or the preview instead.
@@ -125,7 +130,10 @@ private:
     FolderTree* m_tree = nullptr;
     FindBar* m_find = nullptr;
     wxDataViewListCtrl* m_results = nullptr;
+    // The pane holds whichever view fits the current tab.
+    wxPanel* m_previewPane = nullptr;
     MarkdownPreview* m_preview = nullptr;
+    CsvPreview* m_csv = nullptr;
     wxTimer m_watch{this};
     wxTimer m_previewDelay{this};
     std::unique_ptr<Updater> m_updater;

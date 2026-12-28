@@ -13,7 +13,7 @@ C++20, wxWidgets 3.4 (liên kết tĩnh), Scintilla/Lexilla, md4c, KaTeX. Build 
 | `src/app` | Cửa sổ chính, menu, thanh công cụ, cài đặt, cập nhật |
 | `src/workspace` | Cây thư mục, phiên làm việc |
 | `src/search` | Tìm, thay, tìm trong thư mục |
-| `src/preview` | Xem trước Markdown và LaTeX |
+| `src/preview` | Xem trước Markdown, LaTeX và CSV |
 | `src/update` | Đọc thông tin bản phát hành, so phiên bản, SHA-256 |
 
 `document`, `update`, bảng ngôn ngữ và `Session` không phụ thuộc giao diện.
@@ -22,6 +22,8 @@ C++20, wxWidgets 3.4 (liên kết tĩnh), Scintilla/Lexilla, md4c, KaTeX. Build 
 - Chỉ bản chạy đầu tiên giữ phiên làm việc; nội dung chưa lưu được ghi mỗi 3 giây.
 - File trên 20 MB tắt tô màu, gập code và ngắt dòng.
 - Xem trước không chạy HTML/script của tài liệu và không tải gì từ mạng.
+- CSV hiện bằng bảng gốc của hệ điều hành, chỉ tách ô của dòng đang hiển thị; không dùng web view.
+  Ký tự phân cách (`,` `;` Tab `|`) được đoán từ 50 dòng đầu; hiện tối đa 200 cột, file đến 20 MB.
 - Cập nhật: app đọc `update.txt` của Release mới nhất, hỏi người dùng, tải bộ cài, kiểm SHA-256,
   cài rồi mở lại. SHA-256 chỉ phát hiện file tải hỏng; bộ cài chưa được ký số.
 

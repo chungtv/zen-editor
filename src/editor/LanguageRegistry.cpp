@@ -118,6 +118,8 @@ const std::vector<Language>& languages()
          {}},
         {"diff", "Diff", Lexer::Diff, "diff patch", "", "",
          {}},
+        {"csv", "CSV", Lexer::None, "csv tsv", "", "",
+         {}},
         {"log", "Log", Lexer::Log, "log out err", "", "",
          {}},
     };

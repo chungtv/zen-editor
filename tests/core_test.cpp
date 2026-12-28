@@ -1,4 +1,5 @@
 #include "update/Release.h"
+#include "preview/CsvTable.h"
 #include <filesystem>
 #include <fstream>
 
@@ -354,4 +355,33 @@ TEST_CASE("sha256 of a file")
     CHECK(digest(std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
     std::filesystem::remove(file);
     CHECK(zen::sha256OfFile(file).empty());
+}
+
+TEST_CASE("csv: quoted cells, line numbers and blank lines")
+{
+    const zen::CsvTable table("name,note\r\n\"a, b\",\"say \"\"hi\"\"\nagain\"\r\n\r\nc,,extra\n", ',');
+    REQUIRE(table.rows() == 3);
+    CHECK(table.columns() == 3);
+    CHECK(table.row(0) == std::vector<std::string>{"name", "note"});
+    CHECK(table.row(1) == std::vector<std::string>{"a, b", "say \"hi\"\nagain"});
+    CHECK(table.row(2) == std::vector<std::string>{"c", "", "extra"});
+    CHECK(table.line(1) == 1);
+    CHECK(table.line(2) == 4); // the quoted line end and the blank line count
+    CHECK(zen::CsvTable("", ',').rows() == 0);
+    CHECK(zen::CsvTable("a\rb\r", ',').line(1) == 1);
+    CHECK(zen::CsvTable("\"open,1\n2", ',').rows() == 1);
+    // A quote in the middle of a cell is only a character.
+    CHECK(zen::CsvTable("5\" pipe,x\n", ',').row(0) == std::vector<std::string>{"5\" pipe", "x"});
+}
+
+TEST_CASE("csv: the separator is detected")
+{
+    CHECK(zen::detectDelimiter("a,b,c\n1,2,3\n") == ',');
+    CHECK(zen::detectDelimiter("a;b\n1,5;2,7\n3,1;4\n") == ';');
+    CHECK(zen::detectDelimiter("a\tb\n1\t2\n") == '\t');
+    CHECK(zen::detectDelimiter("a|b|c\n1|2|3\n") == '|');
+    CHECK(zen::detectDelimiter("\"x;y;z\",b\n1,2\n") == ',');
+    CHECK(zen::detectDelimiter("one column\nonly\n") == ',');
+    CHECK(std::string(zen::detectLanguage("data.CSV", "").id) == "csv");
+    CHECK(std::string(zen::detectLanguage("data.tsv", "").id) == "csv");
 }

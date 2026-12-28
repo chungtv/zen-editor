@@ -9,6 +9,7 @@
 #include "editor/EditorCommands.h"
 #include "editor/EditorView.h"
 #include "editor/Theme.h"
+#include "preview/CsvPreview.h"
 #include "search/TextSearch.h"
 
 using namespace zen;
@@ -362,4 +363,27 @@ TEST_CASE("pasting into a new tab picks the language, unless one was chosen")
     e.chooseLanguage(plainText());
     paste("SELECT 1\nFROM dmkh\nWHERE a = 1\n");
     CHECK(std::string(e.language().id) == "text");
+}
+
+TEST_CASE("a csv tab is previewed as a table that follows the text")
+{
+    Fixture f;
+    auto* frame = new MainFrame();
+    frame->openFile(f.write("t.csv", "ma;ten\n1;Hàng A\n2;\"Hàng; B\"\n"));
+    frame->showPreview(true);
+    CsvPreview* table = frame->csvPreview();
+    REQUIRE(table);
+    CHECK(table->shownRows() == 2);
+    CHECK(table->cell(0, 1) == wxString::FromUTF8("Hàng A"));
+    CHECK(table->cell(1, 1) == wxString::FromUTF8("Hàng; B"));
+    table->setHeaderRow(false);
+    CHECK(table->shownRows() == 3);
+    CHECK(table->cell(0, 0) == "ma");
+    table->setHeaderRow(true);
+    EditorView* editor = frame->editorAt(frame->tabs().GetSelection());
+    editor->AppendText("3;x;y\n");
+    frame->showPreview(true); // without waiting for the typing delay
+    CHECK(table->shownRows() == 3);
+    CHECK(table->cell(2, 2) == "y");
+    frame->Destroy();
 }
