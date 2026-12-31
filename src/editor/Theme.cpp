@@ -345,6 +345,17 @@ const StyleList kMakefile = {
     {wxSTC_MAKE_TARGET, Token::Tag},
     {wxSTC_MAKE_OPERATOR, Token::Operator}};
 
+const StyleList kVb = {
+    {wxSTC_B_COMMENT, Token::Comment},
+    {wxSTC_B_KEYWORD, Token::Keyword},
+    {wxSTC_B_KEYWORD2, Token::Type},
+    {wxSTC_B_NUMBER, Token::Number},
+    {wxSTC_B_DATE, Token::Number},
+    {wxSTC_B_STRING, Token::String},
+    {wxSTC_B_STRINGEOL, Token::String},
+    {wxSTC_B_PREPROCESSOR, Token::Preproc},
+    {wxSTC_B_OPERATOR, Token::Operator}};
+
 const StyleList& stylesFor(Lexer lexer)
 {
     static const StyleList none;
@@ -369,6 +380,7 @@ const StyleList& stylesFor(Lexer lexer)
     case Lexer::Diff: return kDiff;
     case Lexer::Log: return kLog;
     case Lexer::Makefile: return kMakefile;
+    case Lexer::Vb: return kVb;
     case Lexer::Xml: return kHtml;
     }
     return none;
@@ -400,6 +412,7 @@ int scintillaLexer(Lexer lexer)
     case Lexer::Diff: return wxSTC_LEX_DIFF;
     case Lexer::Log: return wxSTC_LEX_ERRORLIST;
     case Lexer::Makefile: return wxSTC_LEX_MAKEFILE;
+    case Lexer::Vb: return wxSTC_LEX_VB;
     }
     return wxSTC_LEX_NULL;
 }

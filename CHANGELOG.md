@@ -3,6 +3,7 @@
 Phần của phiên bản đang phát hành được hiện trong hộp thoại cập nhật của app.
 
 ## Chưa phát hành
+- Thêm ngôn ngữ VB, VB.NET, VBA: tô màu, gập khối, bật/tắt chú thích, tự nhận khi dán.
 - Xem file PDF ngay trong tab (chỉ xem). macOS: cuộn, phóng to, chọn và chép chữ. Windows: dùng
   trình xem PDF của Edge.
 

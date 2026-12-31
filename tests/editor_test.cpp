@@ -24,6 +24,9 @@ struct Sample { const char* file; const char* id; const char* text; };
 const Sample kSamples[] = {
     {"a.c", "c", "// c\nint main(void) { return 0; }\n"},
     {"a.cs", "csharp", "public class A { string s = \"x\"; }\n"},
+    {"a.vb", "vbnet", "Module M\n  Sub Main() ' c\n  End Sub\nEnd Module\n"},
+    {"a.bas", "vb", "Dim x As Long ' c\n"},
+    {"a.vba", "vba", "Sub A()\n  Range(\"A1\").Value = 1\nEnd Sub\n"},
     {"a.java", "java", "public class A { int x = 1; }\n"},
     {"a.js", "javascript", "const a = 'x'; // c\n"},
     {"a.ts", "typescript", "interface A { b: string }\n"},
@@ -383,6 +386,12 @@ TEST_CASE("pasting into a new tab picks the language, unless one was chosen")
     CHECK(std::string(e.language().id) == "sql");
     paste("\\section{A}\n\\begin{itemize}\n\\item b\n\\end{itemize}\n");
     CHECK(std::string(e.language().id) == "latex");
+    paste("Imports System\nModule M\n    Sub Main()\n    End Sub\nEnd Module\n");
+    CHECK(std::string(e.language().id) == "vbnet");
+    paste("Sub A()\n    Dim i As Long\n    ActiveSheet.Cells(1, 1).Value = i\nEnd Sub\n");
+    CHECK(std::string(e.language().id) == "vba");
+    paste("Private Function Tong(a As Long) As Long\n    Dim s As Long\nEnd Function\n");
+    CHECK(std::string(e.language().id) == "vb");
     e.chooseLanguage(plainText());
     paste("SELECT 1\nFROM dmkh\nWHERE a = 1\n");
     CHECK(std::string(e.language().id) == "text");

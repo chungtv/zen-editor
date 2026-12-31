@@ -401,3 +401,11 @@ TEST_CASE("pdf files are recognised by how they start, and get a file address")
     CHECK(zen::fileUrl("\\\\server\\share\\50%.pdf") == "file://server/share/50%25.pdf");
     CHECK(zen::fileUrl("/tmp/a b?.pdf") == "file:///tmp/a%20b%3F.pdf");
 }
+
+TEST_CASE("visual basic files, and the two meanings of .cls")
+{
+    CHECK(std::string(zen::detectLanguage("Form1.FRM", "VERSION 5.00").id) == "vb");
+    CHECK(std::string(zen::detectLanguage("Program.vb", "").id) == "vbnet");
+    CHECK(std::string(zen::detectLanguage("Sheet1.cls", "VERSION 1.0 CLASS").id) == "vb");
+    CHECK(std::string(zen::detectLanguage("mau.cls", "\\NeedsTeXFormat{LaTeX2e}").id) == "latex");
+}

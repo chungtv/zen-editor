@@ -9,7 +9,7 @@ namespace zen {
 
 enum class Lexer {
     None, Cpp, Python, Rust, Html, Xml, Ruby, Sql, Css, Json, Yaml, Toml, Props,
-    Bash, PowerShell, Batch, Markdown, Latex, Diff, Log, Makefile
+    Bash, PowerShell, Batch, Markdown, Latex, Diff, Log, Makefile, Vb
 };
 
 struct Keywords {

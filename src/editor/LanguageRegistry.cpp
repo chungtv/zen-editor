@@ -50,6 +50,29 @@ std::string interpreterOf(std::string_view line)
     return {};
 }
 
+// The VB lexer compares in lower case, whatever the source uses.
+constexpr const char* kVbWords =
+    "addressof alias and as attribute byref byval call case class const declare dim do each else elseif "
+    "empty end enum erase error event exit explicit false for friend function get global gosub goto if "
+    "implements in is let lib like loop me mod module new next not nothing null on option optional or "
+    "paramarray preserve private property public raiseevent redim resume return select set static step "
+    "stop sub then to true type typeof until wend while with withevents xor";
+constexpr const char* kVbTypes =
+    "boolean byte collection currency date decimal double integer long longlong longptr object single "
+    "string variant";
+constexpr const char* kVbNetWords =
+    "addhandler addressof alias and andalso as async await byref byval call case catch class const "
+    "continue declare default delegate dim directcast do each else elseif end enum erase error event "
+    "exit false finally for friend function get gettype global goto handles if implements imports in "
+    "inherits interface is isnot iterator let lib like loop me mod module mustinherit mustoverride "
+    "mybase myclass namespace narrowing new next not nothing notinheritable notoverridable of on "
+    "operator option optional or orelse overloads overridable overrides paramarray partial preserve "
+    "private property protected public raiseevent readonly redim removehandler resume return select set "
+    "shadows shared static step stop structure sub synclock then throw to true try trycast typeof until "
+    "using when while widening with withevents writeonly xor yield";
+constexpr const char* kVbNetTypes =
+    "boolean byte char date decimal double integer long object sbyte short single string uinteger ulong ushort";
+
 } // namespace
 
 const std::vector<Language>& languages()
@@ -63,6 +86,12 @@ const std::vector<Language>& languages()
          {{0, "alignas alignof asm auto bool break case catch char char8_t char16_t char32_t class co_await co_return co_yield concept const consteval constexpr constinit const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept nullptr operator private protected public register reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while"}}},
         {"csharp", "C#", Lexer::Cpp, "cs csx", "", "",
          {{0, "abstract as async await base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in init int interface internal is lock long namespace new null object operator out override params partial private protected public readonly record ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using var virtual void volatile when where while yield"}}},
+        {"vb", "VB", Lexer::Vb, "bas frm ctl cls vbp vbs dsr pag", "", "",
+         {{0, kVbWords}, {1, kVbTypes}}},
+        {"vbnet", "VB.NET", Lexer::Vb, "vb", "", "",
+         {{0, kVbNetWords}, {1, kVbNetTypes}}},
+        {"vba", "VBA", Lexer::Vb, "vba", "", "",
+         {{0, kVbWords}, {1, kVbTypes}}},
         {"java", "Java", Lexer::Cpp, "java", "", "",
          {{0, "abstract assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for goto if implements import instanceof int interface long native new null package permits private protected public record return sealed short static strictfp super switch synchronized this throw throws transient true try var void volatile while yield"}}},
         {"javascript", "JavaScript", Lexer::Cpp, "js mjs cjs jsx", "", "node nodejs bun deno",
@@ -145,6 +174,12 @@ const Language& detectLanguage(std::string_view fileName, std::string_view first
 
     if (const auto dot = name.rfind('.'); dot != std::string::npos) {
         const std::string_view ext = std::string_view(name).substr(dot + 1);
+        // .cls is both a LaTeX class and a VB class module; the latter says so.
+        if (ext == "cls") {
+            const std::string start = lower(firstLine.substr(0, 40));
+            return *findLanguage(start.starts_with("version 1.0 class") || start.starts_with("attribute vb_")
+                                     ? "vb" : "latex");
+        }
         for (const auto& l : languages())
             if (hasWord(l.extensions, ext)) return l;
     }

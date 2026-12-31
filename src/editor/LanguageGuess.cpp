@@ -89,6 +89,13 @@ const std::vector<Rule>& rules()
         add("shell", 3, R"(^\s*(fi|done|esac)\s*$|\$\{\w+[}:])");
         add("shell", 2, R"(^\s*(cd|ls|mkdir|rm|cp|mv|git|npm|docker|curl) )");
 
+        add("vb", 6, R"(^\s*(End (Sub|Function|If|With|Select|Property)|Option Explicit)\b)");
+        add("vb", 5, R"(^\s*((Public|Private|Friend|Protected|Shared|Overrides)\s+)*(Sub|Function) \w+\s*\()");
+        add("vb", 4, R"(^\s*(Dim|ReDim) \w+(\([^)]*\))? As |^Attribute VB_)");
+        add("vbnet", 8, R"(^\s*Imports [\w.]+\s*$|^\s*End (Class|Module|Namespace|Try)\b)");
+        add("vbnet", 5, R"(\bHandles \w+\.\w+|\bConsole\.Write|^\s*(Public |Friend )?(Partial )?(Class|Module|Namespace) \w+\s*$)");
+        add("vba", 8, R"(\b(ThisWorkbook|ActiveWorkbook|ActiveSheet|Worksheets\(|DoCmd\.|Application\.ScreenUpdating)|\.Range\(|\bCells\()");
+
         add("powershell", 6, R"(\b(Get|Set|New|Remove|Write)-[A-Z]\w+|^\s*param\s*\()");
         add("powershell", 2, R"(\$\w+\s*=\s*\S)");
 
@@ -166,6 +173,10 @@ const Language& guessLanguage(std::string_view content)
         if (std::string_view(language.id) == "typescript" && score > 0)
             for (std::size_t i = 0; i < rules().size(); ++i)
                 if (std::string_view(rules()[i].id) == "javascript") score += hits[i] * rules()[i].points;
+        // VB.NET and VBA add their own signs to the ones of plain VB.
+        if ((std::string_view(language.id) == "vbnet" || std::string_view(language.id) == "vba") && score > 0)
+            for (std::size_t i = 0; i < rules().size(); ++i)
+                if (std::string_view(rules()[i].id) == "vb") score += hits[i] * rules()[i].points;
         if (score > bestScore) {
             bestScore = score;
             best = &language;

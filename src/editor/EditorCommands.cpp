@@ -123,6 +123,7 @@ CommentStyle commentStyle(const Language& language)
     case Lexer::Python: case Lexer::Ruby: case Lexer::Bash: case Lexer::PowerShell:
     case Lexer::Yaml: case Lexer::Toml: case Lexer::Makefile: case Lexer::Props: return {"#", ""};
     case Lexer::Sql: return {"--", ""};
+    case Lexer::Vb: return {"'", ""};
     case Lexer::Batch: return {"REM", ""};
     case Lexer::Latex: return {"%", ""};
     case Lexer::Css: return {"/*", "*/"};
